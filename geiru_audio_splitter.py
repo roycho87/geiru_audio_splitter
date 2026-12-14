@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import os
+import time
 import shutil
 import threading
 import wave
@@ -33,6 +34,8 @@ FPS = 24
 WHO = "Geiru Audio Splitter"
 ROUTE = "/geiru_audio_splitter"
 SUBFOLDER = "geiru_audio"            # uploads, recordings and converted voices live in input/geiru_audio/
+SESS_DIR = "geiru_audio/sessions"     # input/geiru_audio/sessions/<name>.json: saved edit sessions (Save edit / Load edit)
+EXPORT_DIR = "geiru_audio_exports"   # output/geiru_audio_exports/: the whole edited track as one file (Export), apart from the split clips
 CLIPS_DIR = "geiru_clips"            # temp/geiru_clips/<split_name>/ and output/geiru_clips/<split_name>/
 
 DEFAULT_VC = {
@@ -276,6 +279,106 @@ def split_source(audio_file, vc, edit=None):
             raise ValueError(f"{WHO}: the edited audio file is missing. Open the Edit screen and press Done.")
         return ep
     return p
+
+
+# ---------------------------------------------------------------- saved edit sessions
+def _sess_dir():
+    d = os.path.join(folder_paths.get_input_directory(), *SESS_DIR.split("/"))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _sess_path(name):
+    """A session's file. The name is cleaned, and the path must stay inside the sessions folder."""
+    n = "".join(c if (c.isalnum() or c in " -_.") else "_" for c in str(name or "")).strip(" ._")[:80]
+    if not n:
+        raise ValueError("Give the edit a name.")
+    d = os.path.realpath(_sess_dir())
+    p = os.path.realpath(os.path.join(d, n + ".json"))
+    if os.path.dirname(p) != d:
+        raise ValueError("That name can't be used.")
+    return n, p
+
+
+def session_files(data):
+    """Every audio file a session points at: Main, each clip, the target voice."""
+    files = [str(data.get("audio_file") or "")]
+    files += [str(b.get("rel") or "") for b in (data.get("edit") or {}).get("blocks") or [] if isinstance(b, dict)]
+    t = (data.get("vc") or {}).get("target")
+    if t:
+        files.append(str(t))
+    out = []
+    for f in files:
+        if f and f not in out:
+            out.append(f)
+    return out
+
+
+def session_list():
+    out = []
+    d = _sess_dir()
+    for fn in os.listdir(d):
+        if not fn.endswith(".json"):
+            continue
+        p = os.path.join(d, fn)
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            e = data.get("edit") or {}
+            out.append({"name": fn[:-5], "file": os.path.basename(str(data.get("audio_file") or "")), "auto": bool(data.get("auto")),
+                        "tracks": len(e.get("tracks") or []), "clips": len(e.get("blocks") or []), "mtime": os.path.getmtime(p)})
+        except Exception:
+            continue
+    out.sort(key=lambda x: -x["mtime"])
+    return out
+
+
+def session_save(name, data, overwrite=False):
+    n, p = _sess_path(name)
+    if not isinstance(data, dict) or not data.get("audio_file"):
+        raise ValueError("There's nothing to save yet. Load audio first.")
+    if os.path.exists(p) and not overwrite:
+        return {"ok": False, "exists": True, "name": n, "error": f'There is already a saved edit called "{n}".'}
+    data = dict(data)
+    data["v"] = 1
+    data["saved"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, p)                                       # never leaves a half-written session
+    return {"ok": True, "name": n}
+
+
+def session_load(name):
+    n, p = _sess_path(name)
+    if not os.path.exists(p):
+        return {"ok": False, "error": f'No saved edit called "{n}".'}
+    with open(p, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    missing = [f for f in session_files(data) if not input_path(f)]
+    return {"ok": True, "name": n, "data": data, "missing": missing}
+
+
+def export_track(b):
+    """The whole track as it is now (edits and voice changes included) as ONE file, not split.
+    Goes to output/geiru_audio_exports/, numbered so nothing is overwritten."""
+    audio_file = str(b.get("audio_file") or "")
+    vc, edit = b.get("vc"), b.get("edit")                     # the panel sends these as objects; a saved workflow has them as text
+    vc = parse_vc(json.dumps(vc) if isinstance(vc, dict) else vc)
+    edit = edit if isinstance(edit, dict) else parse_edit(edit)
+    src = split_source(audio_file, vc, edit)
+    w, sr = load_audio(src)
+    name = safe_name(os.path.splitext(os.path.basename(audio_file or "audio"))[0]) or "audio"   # named after the loaded file
+    dst = os.path.join(folder_paths.get_output_directory(), EXPORT_DIR)
+    os.makedirs(dst, exist_ok=True)
+    n = 1
+    while any(os.path.exists(os.path.join(dst, f"{name}_{n:05d}{ext}")) for ext in (".flac", ".wav")):
+        n += 1
+    fn = save_clip(os.path.join(dst, f"{name}_{n:05d}"), w, sr)
+    secs = w.shape[1] / sr
+    print(f"[{WHO}] exported {fn} ({secs:.2f}s) to output/{EXPORT_DIR}/")
+    return {"ok": True, "file": fn, "folder": f"output/{EXPORT_DIR}/", "seconds": round(secs, 2),
+            "edited": os.path.realpath(src) != os.path.realpath(input_path(audio_file) or "")}
 
 
 def temp_dir(name):
@@ -726,6 +829,37 @@ try:
                 shutil.copy2(os.path.join(src, fn), os.path.join(dst, fn))
                 n += 1
         return web.json_response({"ok": True, "count": n, "folder": f"output/{CLIPS_DIR}/{name}/"})
+
+    @routes.get(ROUTE + "/sessions")
+    async def _sessions(request):
+        try:
+            return web.json_response({"ok": True, "sessions": session_list()})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
+    @routes.post(ROUTE + "/session_save")
+    async def _session_save(request):
+        b = await _body(request)
+        try:
+            return web.json_response(session_save(b.get("name"), b.get("data"), bool(b.get("overwrite"))))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
+    @routes.post(ROUTE + "/session_load")
+    async def _session_load(request):
+        b = await _body(request)
+        try:
+            return web.json_response(session_load(b.get("name")))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
+    @routes.post(ROUTE + "/export")
+    async def _export(request):
+        try:
+            b = await _body(request)
+            return web.json_response(await asyncio.to_thread(export_track, b))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
 
     @routes.post(ROUTE + "/clear")
     async def _clear(request):

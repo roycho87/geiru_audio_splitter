@@ -25,6 +25,18 @@ const CSS = `
 .gas-pn{background:#232323;border-radius:6px;padding:7px;}
 .gas-file{display:flex;align-items:center;gap:6px;background:#1c1c1c;border-radius:4px;height:24px;padding:0 6px;min-width:0;border:1px solid transparent;flex:1;}
 .gas-file.drag{border-color:#D4537E;}
+.gas-side.drag{border-color:#D4537E;background:#2a1820;}
+.gas-sess{background:#1d1d1d;border:1px solid #D4537E;border-radius:6px;padding:6px;margin:4px 0 6px;flex-direction:column;gap:5px;flex-shrink:0;}
+.gas-sess input{flex:1;min-width:0;height:22px;background:#111;color:#eee;border:1px solid #444;border-radius:4px;padding:0 6px;font:11px sans-serif;}
+.gas-sess .ls{max-height:170px;overflow-y:auto;}
+.gas-sess .it{display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-radius:3px;cursor:pointer;color:#ddd;}
+.gas-sess .it:hover{background:#72243E;}
+.gas-sess .it .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gas-sess .it .d{color:#888;font-size:10px;white-space:nowrap;}
+.gas-sess .it .au{color:#FAC775;font-size:9px;}
+.gas-sess .hint{color:#888;font-size:10px;}
+.gas-pm{display:inline-block;width:18px;height:16px;line-height:15px;text-align:center;margin-left:2px;background:#333;border:1px solid #666;border-radius:3px;color:#eee;font:bold 12px sans-serif;cursor:pointer;user-select:none;vertical-align:middle;}
+.gas-pm:hover{background:#72243E;border-color:#D4537E;}
 .gas-file .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .gas-file .dim{color:#999;}
 .gas-ic{cursor:pointer;color:#999;padding:0 2px;}
@@ -258,6 +270,20 @@ function opTrim(E, a, b) {                       // keep only [a, b]: everything
   E.unlocks = E.unlocks.map(([x, y]) => [Math.max(x, a) - a, Math.min(y, b) - a]).filter(([x, y]) => y - x > 1e-6);
 }
 function opSilence(E, a, b) { const i0 = splitAt(E, a), i1 = splitAt(E, b); E.segs.splice(i0, i1 - i0, { sil: b - a }); }
+function opSilenceTrack(E, tr, a, b) {            // an extra track: cut a..b out of its clips and leave the gap (nothing moves)
+  let n = 0; const add = [];
+  E.blocks = E.blocks.filter((k) => {
+    if ((k.tr || 1) !== tr) return true;
+    const s = k.pos, e = k.pos + k.len;
+    if (e <= a + 1e-6 || s >= b - 1e-6) return true;
+    n++;
+    if (e > b + 1e-6) add.push({ ...k, pos: b, off: k.off + (b - s), len: e - b, fin: 0 });    // the part after the gap
+    if (s < a - 1e-6) { k.len = a - s; k.fout = 0; return true; }                                 // the part before it
+    return false;
+  });
+  E.blocks.push(...add);
+  return n;
+}
 function opSpace(E, t, d) { const i = splitAt(E, t); E.segs.splice(i, 0, { sil: d }); shiftAfter(E, t, d); }
 function opCopy(E, a, b) { const C = clone(E); const i0 = splitAt(C, a), i1 = splitAt(C, b); const out = C.segs.slice(i0, i1); if (out[0]) delete out[0].xf; return out; }
 function opPaste(E, t, segs) { const i = splitAt(E, t); const d = segs.reduce((x, s) => x + segLen(s), 0); E.segs.splice(i, 0, ...clone(segs)); shiftAfter(E, t, d); return d; }
@@ -303,10 +329,11 @@ function renderEdit(E, src, blockBufs, mainOnly) {
     const B = [...Array(bb.numberOfChannels)].map((_, c) => bb.getChannelData(c));
     const n0 = Math.round(b.pos * sr), len = Math.round(b.len * sr), s0 = Math.round(b.off * sr);
     const fi = Math.round((b.fin || 0) * sr), fo = Math.round((b.fout || 0) * sr);
+    const vol = Math.pow(10, (b.gain || 0) / 20);            // the clip's own volume, in dB
     for (let k = 0; k < len; k++) {
       const n = n0 + k, si = s0 + k;
       if (n < 0 || n >= N || si < 0 || si >= bb.length) continue;
-      let gn = 1;
+      let gn = vol;
       if (fi && k < fi) gn *= k / fi;
       if (fo && len - k <= fo) gn *= (len - k) / fo;
       for (let c = 0; c < ch; c++) O[c][n] += (B.length > c ? B[c][si] : B[0][si]) * gn;
@@ -480,9 +507,15 @@ function build(node) {
   const bRec = btn("● Record", "Record from your microphone.", "rec");
   const bEdit = btn("✂ Edit", "Open the audio editor: tracks, cut, move, crossfade, change a voice, and unlock stretches for MiniMax to re-make.");
   const bSplit = btn("Split and save", "Cut every clip and save them to output/geiru_clips/<split_name>/ as FLAC files (lossless, smaller than wav). (Run doesn't need this: it cuts the clip for the current shot by itself.)", "pk");
+  const bExport = btn("Export", "Save the whole track as ONE file, not split: what you hear now, with your edits and voice changes. Goes to output/geiru_audio_exports/ (a different folder from the split clips), as a FLAC file, numbered so nothing is overwritten.");
   const bClear = btn("Clear", "Remove the split clips from temp. (The × on the file row removes the loaded audio.)");
   const bTr = btn("Transcribe", "Write down the words: the whole audio and every clip, with Whisper (the Transcribe Lyrics node from TrentNodes). The text output then gives the words for the current shot.");
-  const mainBtns = el("div", "gas-row"); mainBtns.append(bLoad, bRec, bEdit, bTr, bSplit, bClear);
+  const bSessLoad = btn("Load edit", "Bring back an edit you saved earlier: the audio file, every cut, track, clip, fade, volume, unlocked stretch, the voice changer settings and the clip length. You don't need to load audio first.");
+  const bSessSave = btn("Save edit", "Save the edit as it is now, under a name, so you can come back to it later (Load edit). Saved in input/geiru_audio/sessions/.");
+  const bAuto = btn("Restore last edit of this file", "This file was edited before. Bring that edit back.", "pk"); bAuto.style.display = "none";
+  const sessRow = el("div", "gas-row"); sessRow.append(bSessLoad, bSessSave, bAuto);
+  const sess = el("div", "gas-sess"); sess.style.display = "none";
+  const mainBtns = el("div", "gas-row"); mainBtns.append(bLoad, bRec, bEdit, bTr, bSplit, bExport, bClear);
   // --- transcript panel
   const trPn = el("div", "gas-pn"); trPn.style.display = "none";
   const trHd = el("div", "gas-row"); const trT = el("span", "gas-gl", "Transcript"); trT.style.flex = "1";
@@ -530,14 +563,15 @@ function build(node) {
   };
   const mainView = el("div", "gas-col"); mainView.style.gap = "6px";
   const fileLine = el("div", "gas-row"); fileLine.style.position = "relative"; fileLine.append(mainFile.box, bLoadPick, pickIn.el); g.bLoadPick = bLoadPick;
-  mainView.append(vaeRow, grid, mainBtns, fileLine);
+  mainView.append(vaeRow, grid, mainBtns, sessRow, fileLine);
 
   // --- edit view: toolbar, tracks, voice changer sidebar
   const edView = el("div", "gas-pn gas-ed"); edView.style.display = "none"; edView.tabIndex = 0;
   const ehd = el("div", "gas-hd"); const ehT = el("span", null, "✂  Edit audio"); ehT.style.flex = "1";
   const eInfo = el("span", null, ""); eInfo.style.marginRight = "8px";
   const bSide = btn("🎤 Voice changer", "Open the voice changer: convert the selected clip (or the selection on Main) to another voice.", "t");
-  const bDone = btn("Done", "Keep the edits and go back to the splitter.", "pk t"); ehd.append(ehT, eInfo, bSide, bDone);
+  const bDone = btn("Done", "Keep the edits and go back to the splitter.", "pk t"); const eSessSave = btn("Save edit", "Save the edit as it is right now, under a name, so you can come back to it later (Load edit is on the main screen).", "t");
+  ehd.append(ehT, eInfo, eSessSave, bSide, bDone);
   const tb = (t, tip, cls) => btn(t, tip, "t" + (cls ? " " + cls : ""));
   const sep = () => el("span", "gas-sep");
   const tb1 = el("div", "gas-tb"), tb2 = el("div", "gas-tb");
@@ -551,7 +585,7 @@ function build(node) {
   const eBlade = tb("Razor", "Cut the clip under the playhead in two (W). For clips on the extra tracks.");
   const eDup = tb("Duplicate track", "Copy the track you're working in (click a track's name to pick it; Main if none) onto a new track. Nothing else changes: both tracks play until you mute one (M).");
   const eTrim = tb("Trim to selection", "Keep only the selection: everything before and after it is cut away, on every track. (Undo brings it back.)");
-  const eRip = tb("Ripple delete", "Cut the selection out of Main and close the gap. (Delete)"), eSil = tb("Silence", "Replace the selection on Main with silence.");
+  const eRip = tb("Ripple delete", "Cut the selection out of Main and close the gap. (Delete)"), eSil = tb("Silence", "Silence the selection on the track you're working in (its name is highlighted; Main if none). On Main the stretch becomes silence. On another track the stretch is cut out of its clips and the gap stays.");
   const eSpaceN = el("input"); eSpaceN.type = "number"; eSpaceN.value = "1.00"; eSpaceN.step = 0.01; eSpaceN.min = 0.01; eSpaceN.title = "Seconds of space to add";
   eSpaceN.onchange = () => { eSpaceN.value = Math.max(0.01, +eSpaceN.value || 1).toFixed(2); };
   const eSpace = tb("", "Add silence at the playhead; everything after it moves along.", "sp"); eSpace.append("Insert ", eSpaceN, " s space");
@@ -561,11 +595,29 @@ function build(node) {
   const eXfN = el("input"); eXfN.type = "number"; eXfN.min = 1; eXfN.max = 96; eXfN.step = 1; eXfN.title = "Default crossfade length in frames (12 = half a second)";
   const eXfAll = tb("", "Add a crossfade at every edit point on Main. Click the diamond on a join to turn one on or off; drag its edges to change its length.", "sp"); eXfAll.append("Crossfade all ", eXfN, " fr");
   eXfN.addEventListener("click", (e) => e.stopPropagation()); eXfN.addEventListener("keydown", (e) => e.stopPropagation());
+  // volume of the selected clip, in dB (0 = as recorded, +6 is about twice as loud, -6 about half)
+  const eGainN = el("input"); eGainN.type = "text"; eGainN.inputMode = "decimal"; eGainN.value = "0.0"; eGainN.style.width = "44px";
+  eGainN.title = "Volume change for the selected clip, in dB. 0 = as recorded, +6 is about twice as loud, -6 about half. From -60 to +24.";
+  const eGain = tb("", "Make the selected clip louder or quieter. Click a clip on an extra track first (to change Main, use Duplicate track and change the copy).", "sp"); const gStep = (t, d, tip) => { const k = el("span", "gas-pm", t); k.title = tip; k.onclick = (e) => { e.stopPropagation(); setGain((g.E.blocks[g.selBlock]?.gain || 0) + d); }; return k; };
+  eGain.append("Clip volume ", eGainN, " dB ", gStep("−", -1, "1 dB quieter"), gStep("+", 1, "1 dB louder"));
+  const setGain = (v) => {
+    const b = g.E.blocks[g.selBlock];
+    if (!b) { say("Click a clip on an extra track first. To change Main, press Duplicate track and change the copy."); eGainN.value = "0.0"; return; }
+    v = Math.max(-60, Math.min(24, Math.round((+v || 0) * 10) / 10));
+    if (Math.abs(v - (b.gain || 0)) < 1e-6) { eGainN.value = v.toFixed(1); return; }
+    const i = g.selBlock; edit((E) => { const k = E.blocks[i]; if (v) k.gain = v; else delete k.gain; });
+    say(`Clip volume ${v > 0 ? "+" : ""}${v.toFixed(1)} dB.` + (v > 0 ? " Red in the waveform means it's over full volume: bring it down." : ""));
+  };
+  eGainN.onchange = () => setGain(eGainN.value);
+  eGain.onclick = (e) => { if (e.target !== eGainN) eGainN.focus(); };
+  eGainN.addEventListener("click", (e) => e.stopPropagation());
+  eGainN.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { setGain(eGainN.value); eGainN.blur(); edView.focus(); } });   // back to the editor, so Ctrl+Z and Space work
+  g.syncGain = () => { const b = g.E.blocks[g.selBlock]; if (document.activeElement !== eGainN) eGainN.value = (b?.gain || 0).toFixed(1); eGain.style.opacity = b ? "1" : ".45"; };
   tb1.append(eHome, ePlay, eStop, sep(), eIn, eOut, sep(), zOut, zIn, zFit, sep(), eSnap, sep(), eUndo, eRedo);
-  tb2.append(eBlade, eTrim, eRip, eSil, eSpace, sep(), eUnlock, sep(), eXfAll, sep(), eDup);
+  tb2.append(eBlade, eTrim, eRip, eSil, eSpace, sep(), eUnlock, sep(), eXfAll, sep(), eDup, sep(), eGain);
   const ec = el("canvas", "ec"); ec.width = 800; ec.height = RH + 2 * LH;
   const eov = el("canvas", "ov"); eov.width = 800; eov.height = 32;
-  const eHelp = el("div", "gas-msg", "Unmuted tracks are what gets split · drag the ruler to scrub (Shift snaps to edits) · Main: drag = select · clips: drag = move, Alt+drag = copy, edges = trim, Ctrl+drag = slip, top corners = fades");
+  const eHelp = el("div", "gas-msg", "Unmuted tracks are what gets split · drag the ruler to scrub (Shift snaps to edits) · drag on a track = select there (Shift+drag on a clip) · clips: drag = move, Alt+drag = copy, edges = trim, Ctrl+drag = slip, top corners = fades");
   eHelp.style.fontSize = "10px";
   const ecWrap = el("div"); ecWrap.style.position = "relative";
   const trPick = makePicker("", "Load audio onto this track. Type to search.", "From my computer…"); trPick.el.classList.add("inrow", "trk"); g.offs.push(trPick.dispose);
@@ -591,12 +643,22 @@ function build(node) {
     wRow("cfg_weight", vcInputs.cfg_weight), wRow("passes", vcInputs.passes, "refinement_passes: more passes sound more like the target."),
     wRow("chunk length", vcInputs.chunk, "max_chunk_duration in seconds (0 = no chunks)."), wRow("chunk method", vcInputs.chunk_method, "smart cuts near silence."));
   const putSeg = el("div", "gas-seg"); putSeg.style.display = "flex"; const pNew = el("span", "on", "New track"), pRep = el("span", null, "Replace clip"); pNew.style.flex = pRep.style.flex = "1"; pNew.style.textAlign = pRep.style.textAlign = "center"; putSeg.append(pNew, pRep);
-  putSeg.title = "New track: the new voice goes on its own track and the original is muted, so you can compare. Replace clip: the new voice takes the original's place.";
+  putSeg.title = "What gets converted is the selected clip, else the track whose name is highlighted, else Main. New track: the new voice goes on its own track and the one it came from is muted, so you can compare. Replace clip: the new voice takes its place on that same clip or track.";
   const bConv = btn("Convert", "Run the ChatterBox voice changer.", "pk"); bConv.style.flex = "0 0 auto";
   const bar = el("div", "gas-bar"); bar.style.flex = "0 0 5px"; bar.append(el("div"));
   const cvSt = el("div", "gas-msg", "");
   const lab = (t) => el("div", "gas-gl", t);
-  side.append(sHd, lab("Converting"), sWhat, lab("Target voice (input folder)"), tSel.el, tRow, adv, advBox, lab("Put result on"), putSeg, bConv, bar, cvSt);
+  // drop an audio or video file anywhere on the voice changer to use it as the target voice
+  side.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); side.classList.add("drag"); });
+  side.addEventListener("dragleave", (e) => { e.stopPropagation(); if (!side.contains(e.relatedTarget)) side.classList.remove("drag"); });
+  side.addEventListener("drop", (e) => {
+    e.preventDefault(); e.stopPropagation(); side.classList.remove("drag");
+    const f = e.dataTransfer?.files?.[0]; if (!f) return;
+    if (!/^(audio|video)\//.test(f.type || "") && !/\.(wav|mp3|flac|ogg|m4a|aac|opus|mp4|mov|mkv|webm)$/i.test(f.name || "")) { cvSt.textContent = "That isn't an audio or video file."; return; }
+    cvSt.textContent = "loading " + f.name + "…";
+    setTarget(f).then(() => { cvSt.textContent = "target voice: " + f.name; });
+  });
+  side.append(sHd, lab("Converting"), sWhat, lab("Target voice (pick one, or drop a file here)"), tSel.el, tRow, adv, advBox, lab("Put result on"), putSeg, bConv, bar, cvSt);
   const edBody = el("div", "gas-edb"); edBody.append(edLeft, side);
   edView.append(ehd, edBody);
 
@@ -645,6 +707,7 @@ function build(node) {
     try { rel = await asAudio(rel); } catch (e) { say(e.message); return; }
     stop(node); const w = W(node, "audio_file"); if (w) w.value = rel;
     setEditState(node, {}); const s = stacks(); s.u = []; s.r = []; g.sel = null; g.selBlock = -1; g.split = false; say(""); await reload(node, true);
+    g.autoCheck?.(rel);
   };
   const setMain = async (file, name) => { try { say("Uploading…"); await setMainRel(await upload(file, name)); } catch (e) { say("Couldn't load: " + e.message); } };
   const setTarget = async (file, name) => { try { say("Uploading…"); setVc(node, { target: await asAudio(await upload(file, name)) }); say(""); paintFiles(node); } catch (e) { say("Couldn't load: " + e.message); } };
@@ -704,6 +767,15 @@ function build(node) {
     } catch (e) { say("Split failed: " + e.message); }
     bSplit.disabled = false; paint(node);
   };
+  bExport.onclick = async () => {
+    const st = settings(node); if (!st.audio_file) { say("Load or record audio first."); return; }
+    bExport.disabled = true; say("Exporting…");
+    try {
+      const r = await (await api.fetchApi(ROUTE + "/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...st, vc: vcState(node), edit: editState(node) }) })).json();
+      say(r.ok ? `Exported ${r.file} (${r.seconds}s${r.edited ? ", edited" : ", no edits"}) to ${r.folder}` : r.error);
+    } catch (e) { say("Export failed: " + e.message); }
+    bExport.disabled = false;
+  };
   bClear.onclick = async () => {
     try { await api.fetchApi(ROUTE + "/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ split_name: settings(node).split_name }) }); } catch { }
     g.split = false; say("Temp clips cleared, including every Run folder for this split_name. (Saved clips in output stay.)"); paint(node);
@@ -746,7 +818,7 @@ function build(node) {
   };
   g.rerender = rerender;
   const edit = (fn) => { if (!g.src) return; stop(node); pushUndo(); const full = g.v1 - g.v0 >= T() - 1e-6; fn(g.E); mergeSegs(g.E); pruneTracks(g.E); if (g.selBlock >= g.E.blocks.length) g.selBlock = -1; if (full) { g.v0 = 0; g.v1 = T(); } rerender(); };
-  const needSel = () => { if (!g.sel || g.sel[1] - g.sel[0] < 1e-6) { say("Drag across Main to select a stretch first."); return null; } return g.sel; };
+  const needSel = () => { if (!g.sel || g.sel[1] - g.sel[0] < 1e-6) { say("Drag across a track to select a stretch first (on a clip, hold Shift and drag)."); return null; } return g.sel; };
   const zoom = (f, at) => { const tot = T(), w = Math.max(0.3, Math.min(tot, (g.v1 - g.v0) * f)), c = at ?? (g.v0 + g.v1) / 2, r = (c - g.v0) / ((g.v1 - g.v0) || 1);
     g.v0 = Math.max(0, Math.min(tot - w, c - w * r)); g.v1 = g.v0 + w; paint(node); };
   const snapEd = (t) => {                          // Shift: the playhead jumps to the nearest edit point, clip edge, selection or unlock edge
@@ -768,7 +840,15 @@ function build(node) {
   eSnap.onclick = () => { SNAP = !SNAP; paint(node); };
   eRip.onclick = () => { const s = needSel(); if (!s) return; edit((E) => opRipple(E, s[0], s[1])); g.ph = s[0]; g.sel = null; paint(node); };
   eTrim.onclick = () => { const s = needSel(); if (!s) return; edit((E) => opTrim(E, s[0], s[1])); g.ph = 0; g.sel = null; g.v0 = 0; g.v1 = T(); paint(node); say(`Trimmed to ${(s[1] - s[0]).toFixed(2)}s.`); };
-  eSil.onclick = () => { const s = needSel(); if (!s) return; edit((E) => opSilence(E, s[0], s[1])); };
+  eSil.onclick = () => {                           // on the track you're working in: the selected clip's track, else the picked track, else Main
+    const s = needSel(); if (!s) return;
+    const tr = g.selBlock >= 0 ? (g.E.blocks[g.selBlock]?.tr || 1) : g.activeTr > 0 && g.activeTr < g.E.tracks.length ? g.activeTr : 0;
+    if (tr === 0) { edit((E) => opSilence(E, s[0], s[1])); return; }
+    const nm = g.E.tracks[tr].name; let n = 0;
+    g.selBlock = -1;
+    edit((E) => { n = opSilenceTrack(E, tr, s[0], s[1]); });
+    say(n ? `Silenced ${s[0].toFixed(2)}–${s[1].toFixed(2)}s on ${nm}.` : `${nm} has no sound in that stretch.`);
+  };
   eSpace.onclick = () => { const d = Math.max(1 / FPS, snap(Math.max(0.01, +eSpaceN.value || 1))), t = snap(g.ph); edit((E) => opSpace(E, t, d)); g.sel = [t, t + d]; paint(node); };
   const doCopy = () => { const s = needSel(); if (!s) return false; g.clipb = opCopy(g.E, s[0], s[1]); say(`Copied ${(s[1] - s[0]).toFixed(2)}s.`); return true; };
   const doCut = () => { const s = g.sel; if (!doCopy()) return; edit((E) => opRipple(E, s[0], s[1])); g.ph = s[0]; g.sel = null; paint(node); };
@@ -886,11 +966,17 @@ function build(node) {
         if (j.xf && (Math.abs(x - X(j.t - h)) < 8 || Math.abs(x - X(j.t + h)) < 8)) { g.drag = { kind: "xf", i: j.i, jt: j.t, undo: false }; return; }
         if (Math.abs(x - jx) < 11 && y < top + 24) { edit((F) => { const s = F.segs[j.i]; if (s.xf) delete s.xf; else s.xf = F.xfDefault; }); return; }
       }
-      g.selBlock = -1;
+      g.selBlock = -1; if (g.activeTr > 0) g.activeTr = -1;         // selecting on Main works on Main
       g.drag = { kind: "sel", t0: snap(Math.max(0, Math.min(T(), t))), moved: false };
-      return;
+      paint(node); return;
     }
     const i = lane < E.tracks.length ? E.blocks.findIndex((b) => (b.tr || 1) === lane && t >= b.pos && t <= b.pos + b.len) : -1;
+    const hasClips = lane >= 1 && lane < E.tracks.length && E.blocks.some((b) => b.tr === lane);
+    if (hasClips && (i < 0 || e.shiftKey)) {                       // drag a stretch on this track (Shift to start on a clip): the tools then work on this track
+      g.selBlock = -1; g.activeTr = lane;
+      g.drag = { kind: "sel", t0: snap(Math.max(0, Math.min(T(), t))), moved: false };
+      paint(node); return;
+    }
     g.selBlock = i; g.sel = null;
     if (i >= 0) {
       const b = E.blocks[i], x0 = X(b.pos), x1 = X(b.pos + b.len), ly = y - RH - lane * LH;
@@ -935,14 +1021,16 @@ function build(node) {
     if (x < HW || !g.src) return "";
     const lane = laneAt(y), t = TT(x), E = g.E;
     if (lane < 1 || lane >= E.tracks.length) return "";
-    const b = E.blocks.find((k) => (k.tr || 1) === lane && t >= k.pos && t <= k.pos + k.len); if (!b) return "pointer";
+    const b = E.blocks.find((k) => (k.tr || 1) === lane && t >= k.pos && t <= k.pos + k.len);
+    if (!b) return E.blocks.some((k) => (k.tr || 1) === lane) ? "" : "pointer";      // empty part of a track with clips: drag to select; an empty track: click to load
+    if (e.shiftKey) return "";                                                        // Shift+drag on a clip selects a stretch
     const x0 = X(b.pos), x1 = X(b.pos + b.len), ly = y - RH - lane * LH;
     return ly < 24 && x - x0 < 16 ? CUR.fin : ly < 24 && x1 - x < 16 ? CUR.fout : x - x0 < 8 ? CUR.trimL : x1 - x < 8 ? CUR.trimR : e.altKey ? "copy" : (e.ctrlKey || e.metaKey) ? CUR.slip : "grab";
   };
   const keyCursor = (e) => {                       // pressing or letting go of Alt / Ctrl while the mouse rests on a clip
-    if (!["Alt", "Control", "Meta"].includes(e.key) || g.view !== "edit" || !ec.isConnected || !g.hov || g.drag || !ec.matches(":hover")) return;
+    if (!["Alt", "Control", "Meta", "Shift"].includes(e.key) || g.view !== "edit" || !ec.isConnected || !g.hov || g.drag || !ec.matches(":hover")) return;
     if (e.key === "Alt") e.preventDefault();       // so Alt doesn't jump to the browser's menu
-    ec.style.cursor = hoverCursor({ clientX: g.hov.clientX, clientY: g.hov.clientY, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey });
+    ec.style.cursor = hoverCursor({ clientX: g.hov.clientX, clientY: g.hov.clientY, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey });
   };
   window.addEventListener("keydown", keyCursor, true); window.addEventListener("keyup", keyCursor, true);
   g.offs.push(() => { window.removeEventListener("keydown", keyCursor, true); window.removeEventListener("keyup", keyCursor, true); });
@@ -989,7 +1077,96 @@ function build(node) {
   eov.addEventListener("pointermove", (e) => { if (ovd) ovGo(e); });
   eov.addEventListener("pointerup", () => { ovd = false; });
   bEdit.onclick = () => { if (!g.src) { say("Load or record audio first."); return; } g.v0 = 0; g.v1 = T(); g.sel = null; setView(node, "edit"); edView.focus(); };
-  bDone.onclick = async () => { stop(node); bDone.disabled = true; await commitEdit(node); bDone.disabled = false; g.split = false; openSide(false); setView(node, "main"); };
+  // --- saved edit sessions: Save edit / Load edit
+  const post = async (route, body) => (await api.fetchApi(ROUTE + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  const stem = (rel) => base(rel).replace(/\.[^.]+$/, "");
+  const sessData = (auto) => {
+    const E = g.E, st = settings(node), v = { ...vcState(node) }; delete v.source; delete v.converted; v.use = "original";
+    return { audio_file: baseRel(node), auto: !!auto, settings: { clip_seconds: st.clip_seconds, overlap_frames: st.overlap_frames, split_name: st.split_name }, vc: v,
+      edit: { dur: g.src.duration, segs: clone(E.segs), tracks: clone(E.tracks), unlocks: clone(E.unlocks), xfDefault: E.xfDefault,
+              blocks: E.blocks.map(({ rel: r, pos, off, len, fin, fout, dur, tr, gain }) => ({ rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}) })) } };
+  };
+  const closeSess = () => { sess.style.display = "none"; sess.innerHTML = ""; fit(node); };
+  const openSess = (host, after) => { sess.innerHTML = ""; after.after(sess); sess.style.display = "flex"; };
+  const saveSess = (after) => {
+    if (!g.src || !baseRel(node)) { say("Load or record audio first. Then there's an edit to save."); return; }
+    openSess(null, after);
+    const row = el("div", "gas-row"), name = el("input"), ok = btn("Save", "Save under this name.", "pk"), no = btn("Cancel", "Close without saving."), note = el("div", "hint", "Saved edits keep pointing at the audio files in your input folder, so leave those where they are.");
+    name.type = "text"; name.placeholder = "Name this edit"; name.value = g.sessName || stem(baseRel(node)); row.append(name, ok, no); sess.append(row, note); fit(node);
+    name.focus(); name.select();
+    const go = async (overwrite) => {
+      const nm = name.value.trim(); if (!nm) { note.textContent = "Give it a name first."; return; }
+      ok.disabled = true;
+      try {
+        const r = await post("/session_save", { name: nm, data: sessData(false), overwrite: !!overwrite });
+        if (r.ok) { g.sessName = r.name; closeSess(); say(`Saved the edit as "${r.name}". Load edit brings it back.`); }
+        else if (r.exists) { note.textContent = r.error + " Press Overwrite to replace it, or change the name."; ok.textContent = "Overwrite"; ok.onclick = () => go(true); name.oninput = () => { ok.textContent = "Save"; ok.onclick = () => go(false); }; }
+        else note.textContent = r.error || "Couldn't save.";
+      } catch (e) { note.textContent = "Couldn't save: " + e.message; }
+      ok.disabled = false;
+    };
+    ok.onclick = () => go(false); no.onclick = closeSess;
+    name.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") ok.onclick(); else if (e.key === "Escape") closeSess(); });
+  };
+  const applySession = async (r) => {
+    const d = r.data || {}, e = d.edit || {}, rel = d.audio_file, missing = r.missing || [];
+    if (!rel || missing.includes(rel)) { say(`Can't load "${r.name}": its main audio file (${base(rel)}) isn't in the input folder any more.`); return false; }
+    stop(node); openSide(false);
+    const st = stacks();
+    if (rel === baseRel(node) && g.src) pushUndo(); else { st.u = []; st.r = []; }       // same file: Undo brings the old edit back
+    const set = (n, v) => { const w = W(node, n); if (w && v != null) w.value = v; };
+    set("audio_file", rel);
+    if (d.settings) { set("clip_seconds", d.settings.clip_seconds); set("overlap_frames", d.settings.overlap_frames); set("split_name", d.settings.split_name); }
+    if (d.vc) setVc(node, { ...d.vc, use: "original" });
+    setEditState(node, { v: 2, base: rel, dur: e.dur, segs: e.segs || [], tracks: e.tracks || [], blocks: (e.blocks || []).filter((b) => !missing.includes(b.rel)), unlocks: e.unlocks || [], xfDefault: e.xfDefault || 12, rendered: "" });
+    g.pending = null; g.sel = null; g.selBlock = -1; g.activeTr = -1; g.split = false; bAuto.style.display = "none";
+    say(`Loading "${r.name}"…`);
+    await reload(node, true);
+    if (!g.src) return false;
+    const lost = (e.segs || []).length && Math.abs((e.dur || 0) - g.src.duration) >= 0.5;    // the file isn't the same length as when the edit was saved
+    await commitEdit(node);
+    g.sessName = d.auto ? g.sessName : r.name; g.v0 = 0; g.v1 = T(); g.ph = 0;
+    const gone = missing.filter((f) => f !== rel);
+    say(lost ? `Loaded ${base(rel)}, but it's a different length than when "${r.name}" was saved, so the edits couldn't be put back.`
+      : `Loaded "${r.name}".` + (gone.length ? ` Missing from the input folder, so left out: ${gone.map(base).join(", ")}.` : ""));
+    paintFiles(node); paint(node);
+    return true;
+  };
+  const loadSess = async (after) => {
+    openSess(null, after);
+    const row = el("div", "gas-row"), q = el("input"), no = btn("Cancel", "Close."), ls = el("div", "ls");
+    q.type = "text"; q.placeholder = "Search saved edits…"; row.append(q, no); sess.append(row, ls); no.onclick = closeSess; fit(node);
+    let all = [];
+    const when = (t) => { const x = new Date(t * 1000); return x.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + x.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+    const render = () => {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean); ls.innerHTML = "";
+      const hit = all.filter((x) => words.every((w) => (x.name + " " + x.file).toLowerCase().includes(w)));
+      if (!hit.length) { ls.append(el("div", "hint", all.length ? "No saved edit matches." : "No saved edits yet. Use Save edit to make one.")); fit(node); return; }
+      for (const x of hit) {
+        const it = el("div", "it"); it.title = `${x.name}\n${x.file} · ${x.tracks} track${x.tracks === 1 ? "" : "s"}, ${x.clips} clip${x.clips === 1 ? "" : "s"}`;
+        it.append(el("span", "n", x.name), ...(x.auto ? [el("span", "au", "autosave")] : []), el("span", "d", x.file), el("span", "d", when(x.mtime)));
+        it.onclick = async () => { closeSess(); try { const r = await post("/session_load", { name: x.name }); if (!r.ok) say(r.error); else await applySession(r); } catch (e) { say("Couldn't load: " + e.message); } };
+        ls.append(it);
+      }
+      fit(node);
+    };
+    q.oninput = render; q.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeSess(); else if (e.key === "Enter") ls.querySelector(".it")?.click(); });
+    try { const r = await (await api.fetchApi(ROUTE + "/sessions")).json(); all = r.ok ? r.sessions : []; if (!r.ok) say(r.error); } catch (e) { say("Couldn't list saved edits: " + e.message); }
+    render(); q.focus();
+  };
+  bSessSave.onclick = () => saveSess(sessRow); eSessSave.onclick = () => saveSess(ehd); bSessLoad.onclick = () => loadSess(sessRow);
+  // autosave: every Done keeps a copy named after the file; loading that file again later offers to bring it back
+  const autoName = (rel) => "autosave - " + stem(rel);
+  g.autoSave = async () => { try { if (g.src && baseRel(node) && !trivial(g.E, g.src.duration)) await post("/session_save", { name: autoName(baseRel(node)), data: sessData(true), overwrite: true }); } catch { } };
+  g.autoCheck = async (rel) => {
+    bAuto.style.display = "none";
+    try {
+      const r = await post("/session_load", { name: autoName(rel) });
+      if (!r.ok || r.data?.audio_file !== rel || (r.missing || []).includes(rel) || baseRel(node) !== rel) return;
+      bAuto.style.display = ""; bAuto.onclick = () => applySession(r); fit(node);
+    } catch { }
+  };
+  bDone.onclick = async () => { stop(node); bDone.disabled = true; await commitEdit(node); g.autoSave(); bDone.disabled = false; g.split = false; openSide(false); closeSess(); setView(node, "main"); };
 
   // --- voice changer sidebar
   const openSide = (on) => {
@@ -1008,9 +1185,18 @@ function build(node) {
     if (!v.target) { cvSt.textContent = "Pick, load or record a target voice first."; return; }
     const sb = g.selBlock >= 0 ? E.blocks[g.selBlock] : null, bb = sb && g.blockBufs.get(sb.rel);
     if (sb && !bb) { cvSt.textContent = "That clip's file is missing."; return; }
-    const range = sb ? null : (g.sel && g.sel[1] - g.sel[0] > 1e-6 ? [g.sel[0], g.sel[1]] : [0, T()]), whole = !sb && !(g.sel && g.sel[1] - g.sel[0] > 1e-6);
-    const piece = sb ? sliceBuf(bb, sb.off, sb.off + sb.len) : sliceBuf(g.mainBuf, range[0], range[1]);
-    const pos = sb ? sb.pos : range[0], from = sb ? E.tracks[sb.tr || 1].name : "Main";
+    // what gets converted: the selected clip, else the track you're working in (its name is highlighted), else Main
+    const hasSel = g.sel && g.sel[1] - g.sel[0] > 1e-6;
+    const trk = !sb && g.activeTr > 0 && g.activeTr < E.tracks.length && E.blocks.some((k) => (k.tr || 1) === g.activeTr) ? g.activeTr : 0;
+    const mine = trk ? E.blocks.filter((k) => (k.tr || 1) === trk) : [];
+    const range = sb ? null : hasSel ? [g.sel[0], g.sel[1]] : trk ? [Math.max(0, Math.min(...mine.map((k) => k.pos))), Math.min(T(), Math.max(...mine.map((k) => k.pos + k.len)))] : [0, T()];
+    const whole = !sb && !hasSel;
+    let piece;
+    if (sb) piece = sliceBuf(bb, sb.off, sb.off + sb.len);
+    else if (trk) { const E2 = clone(E); E2.tracks.forEach((t, i) => { t.mute = i !== trk; delete t.solo; }); piece = sliceBuf(renderEdit(E2, g.src, g.blockBufs), range[0], range[1]); }   // that track by itself
+    else piece = sliceBuf(g.mainBuf, range[0], range[1]);
+    if (!piece || piece.duration < 0.05) { cvSt.textContent = "There's no sound there to convert."; return; }
+    const pos = sb ? sb.pos : range[0], from = sb ? E.tracks[sb.tr || 1].name : trk ? E.tracks[trk].name : "Main";
     stop(node); bConv.disabled = true; bar.classList.add("busy"); cvSt.textContent = "converting…";
     try {
       const rel = await upload(toWav(piece), `vc_${Date.now().toString(36)}.wav`, "geiru_audio/vc_src");
@@ -1021,7 +1207,14 @@ function build(node) {
         const len = Math.min(cb.duration, piece.duration), rep = g.vcPut === "replace";
         edit((F) => {
           if (rep && sb) Object.assign(sb, { rel: r.converted, off: 0, len, dur: cb.duration, fin: Math.min(sb.fin || 0, len / 2), fout: Math.min(sb.fout || 0, len / 2) });
-          else {
+          else if (rep && trk) {                             // replace on that same track: its old sound in the stretch goes, the new voice takes its place
+            opSilenceTrack(F, trk, range[0], range[1]);
+            F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: trk });
+          } else if (trk) {                                  // new track: the track it came from is muted (only when all of it was converted)
+            F.tracks.push({ name: trackName(from.slice(0, 9) + " VC") });
+            F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: F.tracks.length - 1 });
+            if (whole) F.tracks[trk].mute = true;
+          } else {
             F.tracks.push({ name: trackName(from.slice(0, 9) + " VC") });
             F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: F.tracks.length - 1 });
             if (sb) F.tracks[sb.tr || 1].mute = true;
@@ -1029,7 +1222,7 @@ function build(node) {
             else if (whole) F.tracks[0].mute = true;
           }
         });
-        cvSt.textContent = rep ? "converted · replaced" : sb || whole ? `converted · on a new track, ${from} is muted` : "converted · on a new track. Silence or mute the original stretch to hear only the new voice.";
+        cvSt.textContent = rep ? `converted · replaced on ${from}` : sb || whole ? `converted · on a new track, ${from} is muted` : "converted · on a new track. Silence or mute the original stretch to hear only the new voice.";
       }
     } catch (e) { cvSt.textContent = "Convert failed: " + e.message; }
     bConv.disabled = false; bar.classList.remove("busy");
@@ -1080,7 +1273,7 @@ async function commitEdit(node) {
   const g = node._gas, rel = baseRel(node);
   if (!g.src || !rel) { setEditState(node, {}); return; }
   const E = g.E, st = { v: 2, base: rel, dur: g.src.duration, segs: E.segs, tracks: E.tracks,
-                        blocks: E.blocks.map(({ rel: r, pos, off, len, fin, fout, dur, tr }) => ({ rel: r, pos, off, len, fin, fout, dur, tr })),
+                        blocks: E.blocks.map(({ rel: r, pos, off, len, fin, fout, dur, tr, gain }) => ({ rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}) })),
                         unlocks: E.unlocks, xfDefault: E.xfDefault, rendered: "" };
   if (!trivial(E, g.src.duration)) {
     try {
@@ -1191,7 +1384,7 @@ async function reload(node, force) {
   if (!g.pending) g.mainFile.du.textContent = g.buf ? g.buf.duration.toFixed(1) + "s" + (g.src && g.buf !== g.src ? " · edited" : "") : "";
   paintFiles(node); paint(node); g.loadTr?.();
 }
-function drawWave(c, buf, a, b, x0, x1, y, h, col) {
+function drawWave(c, buf, a, b, x0, x1, y, h, col, vol = 1) {   // vol: the clip's volume, so louder clips draw taller (red where it goes over full volume)
   const d = buf.getChannelData(0), sr = buf.sampleRate;
   c.fillStyle = col;
   for (let x = x0; x < x1; x += 1) {
@@ -1199,8 +1392,9 @@ function drawWave(c, buf, a, b, x0, x1, y, h, col) {
     const s0 = Math.max(0, Math.floor(ta * sr)), s1 = Math.min(d.length, Math.floor(tb * sr)), st = Math.max(1, (s1 - s0) >> 6);
     let m = 0;
     for (let i = s0; i < s1; i += st) { const v = Math.abs(d[i]); if (v > m) m = v; }
-    const hh = Math.max(1.5, m * h);
-    c.fillRect(x, y + h / 2 - hh / 2, 1, hh);
+    const lv = m * vol, hh = Math.max(1.5, Math.min(1, lv) * h);
+    if (lv > 1) { c.fillStyle = "#E24B4A"; c.fillRect(x, y + h / 2 - hh / 2, 1, hh); c.fillStyle = col; }
+    else c.fillRect(x, y + h / 2 - hh / 2, 1, hh);
   }
 }
 // Whisper's phrase times run back to back (each phrase starts where the last one ended), so a pause before a phrase
@@ -1311,12 +1505,15 @@ function drawEditor(node) {
     c.fillStyle = vc ? "#2d2550" : "#24424a"; c.strokeStyle = selB ? "#fff" : vc ? "#AFA9EC" : "#5DCAA5"; c.lineWidth = selB ? 3 : 1.5; c.globalAlpha = on ? 1 : 0.45;
     rr(x0, top, x1 - x0, h, 5); c.fill(); c.stroke();
     const bb = g.blockBufs.get(b.rel);
-    if (bb) { c.save(); c.beginPath(); c.rect(x0, top, x1 - x0, h); c.clip(); drawWave(c, bb, b.off, b.off + b.len, x0, x1, top + 16, h - 22, vc ? "#CECBF6" : "#9FE1CB"); c.restore(); }
+    if (bb) { c.save(); c.beginPath(); c.rect(x0, top, x1 - x0, h); c.clip(); drawWave(c, bb, b.off, b.off + b.len, x0, x1, top + 16, h - 22, vc ? "#CECBF6" : "#9FE1CB", Math.pow(10, (b.gain || 0) / 20)); c.restore(); }
     c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath();
     c.moveTo(x0, top + h); c.lineTo(X(b.pos + (b.fin || 0)), top + 2); c.lineTo(X(b.pos + b.len - (b.fout || 0)), top + 2); c.lineTo(x1, top + h); c.stroke();
     c.fillStyle = "#fff"; c.beginPath(); c.arc(X(b.pos + (b.fin || 0)), top + 4, 5, 0, 7); c.arc(X(b.pos + b.len - (b.fout || 0)), top + 4, 5, 0, 7); c.fill();
+    if (b.gain) { const t = (b.gain > 0 ? "+" : "") + b.gain.toFixed(1) + " dB"; c.font = "bold 15px sans-serif"; const tw = c.measureText(t).width;
+      if (x1 - x0 > tw + 40) { c.fillStyle = "rgba(0,0,0,.6)"; c.fillRect(x0 + 20, top + h - 22, tw + 10, 19); c.fillStyle = b.gain > 0 ? "#FAC775" : "#9FE1CB"; c.fillText(t, x0 + 25, top + h - 7); } }
     c.globalAlpha = 1;
   });
+  g.syncGain?.();
   { const top = RH + E.tracks.length * LH; c.fillStyle = "#555"; c.font = "18px sans-serif"; c.fillText("click to load audio onto a new track, or drop a file here", HW + 12, top + 50); }
   if (g.recOn) { const top = RH + E.tracks.length * LH; c.fillStyle = "rgba(121,31,31,.35)"; c.fillRect(HW, top, Wd - HW, LH - 1); }
   E.tracks.forEach((t, i) => { if (i > 0 && !E.blocks.some((b) => b.tr === i)) { c.fillStyle = "#6a6a6a"; c.font = "18px sans-serif"; c.fillText("empty: click to load audio, or drop a file here", HW + 12, RH + i * LH + 50); } });
@@ -1355,7 +1552,8 @@ function drawEditor(node) {
   const lock = g.sel && E.unlocks.some(([x, y]) => x <= g.sel[0] + 1e-6 && y >= g.sel[1] - 1e-6);
   g.eUnlock.textContent = lock ? "🔒 Lock" : "🔓 Unlock"; g.eSnap.classList.toggle("on", SNAP);
   const sb = g.selBlock >= 0 ? E.blocks[g.selBlock] : null;
-  g.sWhat.textContent = sb ? `${E.tracks[sb.tr || 1]?.name || "clip"} (selected clip)` : g.sel ? `Main ${g.sel[0].toFixed(2)}–${g.sel[1].toFixed(2)}s` : "Main (whole track)";
+  { const hs = g.sel && g.sel[1] - g.sel[0] > 1e-6, tk = !sb && g.activeTr > 0 && g.activeTr < E.tracks.length && E.blocks.some((k) => (k.tr || 1) === g.activeTr) ? g.activeTr : 0, nm = tk ? E.tracks[tk].name : "Main";
+    g.sWhat.textContent = sb ? `${E.tracks[sb.tr || 1]?.name || "clip"} (selected clip)` : hs ? `${nm} ${g.sel[0].toFixed(2)}–${g.sel[1].toFixed(2)}s` : `${nm} (whole track)`; }
   g.pNew.classList.toggle("on", g.vcPut === "new"); g.pRep.classList.toggle("on", g.vcPut === "replace");
 }
 
