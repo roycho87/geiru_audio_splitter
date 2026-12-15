@@ -35,6 +35,7 @@ const CSS = `
 .gas-sess .it .d{color:#888;font-size:10px;white-space:nowrap;}
 .gas-sess .it .au{color:#FAC775;font-size:9px;}
 .gas-sess .hint{color:#888;font-size:10px;}
+.gas-dim{color:#777;}
 .gas-pm{display:inline-block;width:18px;height:16px;line-height:15px;text-align:center;margin-left:2px;background:#333;border:1px solid #666;border-radius:3px;color:#eee;font:bold 12px sans-serif;cursor:pointer;user-select:none;vertical-align:middle;}
 .gas-pm:hover{background:#72243E;border-color:#D4537E;}
 .gas-file .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -509,11 +510,22 @@ function build(node) {
   const bSplit = btn("Split and save", "Cut every clip and save them to output/geiru_clips/<split_name>/ as FLAC files (lossless, smaller than wav). (Run doesn't need this: it cuts the clip for the current shot by itself.)", "pk");
   const bExport = btn("Export", "Save the whole track as ONE file, not split: what you hear now, with your edits and voice changes. Goes to output/geiru_audio_exports/ (a different folder from the split clips), as a FLAC file, numbered so nothing is overwritten.");
   const bClear = btn("Clear", "Remove the split clips from temp. (The × on the file row removes the loaded audio.)");
-  const bTr = btn("Transcribe", "Write down the words: the whole audio and every clip, with Whisper (the Transcribe Lyrics node from TrentNodes). The text output then gives the words for the current shot.");
+  const bTr = btn("Transcribe", "Write down the words: the full audio and every clip by itself, with Whisper (the Transcribe Lyrics node from TrentNodes). With Chunk transcript at silence ticked, the full audio is done in pieces cut at its quiet spots, then put back together. The text output gives the words for the current shot.");
   const bSessLoad = btn("Load edit", "Bring back an edit you saved earlier: the audio file, every cut, track, clip, fade, volume, unlocked stretch, the voice changer settings and the clip length. You don't need to load audio first.");
   const bSessSave = btn("Save edit", "Save the edit as it is now, under a name, so you can come back to it later (Load edit). Saved in input/geiru_audio/sessions/.");
   const bAuto = btn("Restore last edit of this file", "This file was edited before. Bring that edit back.", "pk"); bAuto.style.display = "none";
-  const sessRow = el("div", "gas-row"); sessRow.append(bSessLoad, bSessSave, bAuto);
+  const bOpen = btn("Open clips folder", "Open the folder Split and save wrote this split's clips to (output/geiru_clips/<split name>/). Greyed out until the clips have been split and saved. It opens on the computer ComfyUI runs on.");
+  bOpen.disabled = true;
+  const sessRow = el("div", "gas-row"); sessRow.append(bSessLoad, bSessSave, bOpen, bAuto);
+  g.checkClips = async () => {                       // is there a saved clips folder for this split name?
+    const nm = settings(node).split_name;
+    try { const r = await (await api.fetchApi(ROUTE + "/clips_saved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ split_name: nm }) })).json();
+      if (settings(node).split_name === nm) bOpen.disabled = !(r.ok && r.exists); } catch { bOpen.disabled = true; }
+  };
+  bOpen.onclick = async () => {
+    try { const r = await (await api.fetchApi(ROUTE + "/open_clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ split_name: settings(node).split_name }) })).json();
+      say(r.ok ? `Opened ${r.folder}` : r.error); if (!r.ok) g.checkClips(); } catch (e) { say("Couldn't open the folder: " + e.message); }
+  };
   const sess = el("div", "gas-sess"); sess.style.display = "none";
   const mainBtns = el("div", "gas-row"); mainBtns.append(bLoad, bRec, bEdit, bTr, bSplit, bExport, bClear);
   // --- transcript panel
@@ -530,6 +542,13 @@ function build(node) {
   }).catch(() => { });
   trModel.onchange = () => setVc(node, { whisper_model: trModel.value }); trLang.onchange = () => setVc(node, { whisper_lang: trLang.value });
   trHd.append(trT, trModel, trLang);
+  // long audio: transcribe the full audio in pieces cut at the quiet spots
+  const CHUNK_OVER = 180;
+  const trChunk = el("input"); trChunk.type = "checkbox"; trChunk.checked = !!vcState(node).whisper_chunk;
+  const trOpt = el("label", "gas-row"); trOpt.style.cssText = "gap:6px;color:#aaa;font-size:11px;cursor:pointer;";
+  trOpt.title = "Transcribe the full audio in pieces of up to 28 seconds, cut at its quiet spots so no word is cut, then put the pieces back together with their times. Steadier and better timed on long audio. Each clip still gets its own transcript either way.";
+  trOpt.append(trChunk, el("span", null, "Chunk transcript at silence"), el("span", "gas-dim", "· recommended when the audio is longer than 3 minutes"));
+  trChunk.onchange = () => setVc(node, { whisper_chunk: trChunk.checked }); g.trChunk = trChunk;
   const trFull = el("div", "gas-trfull"), trList = el("div", "gas-trlist");
   trPn.append(trHd, trFull, trList);
   const reqBody = () => ({ ...settings(node), vc: vcState(node), edit: editState(node) });
@@ -545,25 +564,53 @@ function build(node) {
   g.showTr = showTr;
   g.loadTr = async (tries = 4) => {                // the saved transcript for this file and these settings, if there is one
     const my = (g.trSeq = (g.trSeq || 0) + 1);       // only the newest request counts
+    g.checkClips?.();                                // the split name may have changed too
     if (!settings(node).audio_file) return showTr(null);
     let d;
     try { d = await (await api.fetchApi(ROUTE + "/transcript", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reqBody()) })).json(); }
     catch { if (my === g.trSeq && tries > 1) setTimeout(() => { if (my === g.trSeq) g.loadTr(tries - 1); }, 1500); return; }   // the page was still starting up: try again, and keep what's shown
     if (my === g.trSeq) showTr(d);
   };
+  // Transcribing runs in the background on the server; the panel asks how far it is every second or so.
+  // (One long request timed out on long audio.)
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  const followTr = async () => {
+    if (g.trPolling) return; g.trPolling = true;
+    bTr.disabled = true; bTr.textContent = "Transcribing…";
+    let misses = 0;
+    while (!g.dead) {
+      await new Promise((r) => setTimeout(r, 1500));
+      let r;
+      try { r = await (await api.fetchApi(ROUTE + "/transcribe_status")).json(); misses = 0; }
+      catch { if (++misses > 40) { say("Lost touch with ComfyUI while transcribing. It may still finish: the words will show when you reload."); break; } continue; }
+      if (r.running) {
+        say(r.label ? `Transcribing ${r.label}… (${mmss(r.seconds)})` : `Loading Whisper… (${mmss(r.seconds)})`);
+        continue;
+      }
+      if (r.error) say("Transcribe failed: " + r.error);
+      else if (r.result) { await g.loadTr(); say(g.tr ? `Transcribed: the full audio${r.result.full_parts > 1 ? ` (in ${r.result.full_parts} parts, cut at the quiet spots)` : ""} and ${r.result.clips.length} clips, in ${mmss(r.seconds)}. The text output gives the current shot's words.` + (g.trTip ? " Tip: this audio is over 3 minutes, so Chunk transcript at silence is recommended next time." : "")
+        : `Transcribed ${r.result.clips.length} clips in ${mmss(r.seconds)}, but the file or settings here have changed since it started, so it isn't shown. Press Transcribe again.`); }
+      break;
+    }
+    g.trTip = false; g.trPolling = false; bTr.disabled = false; bTr.textContent = "Transcribe";
+  };
   bTr.onclick = async () => {
     if (!settings(node).audio_file) { say("Load or record audio first."); return; }
     if (g.noWhisper) { say("TrentNodes isn't installed, so Transcribe can't run."); return; }
-    bTr.disabled = true; bTr.textContent = "Transcribing…"; say(`Transcribing the whole audio and ${g.clips.length} clips with ${trModel.value.replace("openai/", "")}… (the first time, the model has to load or download)`);
-    try { const r = await (await api.fetchApi(ROUTE + "/transcribe", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...reqBody(), model_id: trModel.value, language: trLang.value }) })).json();
-      if (r.ok) { showTr(r); say(`Transcribed: the whole audio and ${r.clips.length} clips. The text output gives the current shot's words.`); } else say(r.error); }
-    catch (e) { say("Transcribe failed: " + e.message); }
-    bTr.disabled = false; bTr.textContent = "Transcribe";
+    bTr.disabled = true; bTr.textContent = "Transcribing…";
+    try {
+      const r = await (await api.fetchApi(ROUTE + "/transcribe", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...reqBody(), model_id: trModel.value, language: trLang.value, chunk: trChunk.checked }) })).json();
+      if (!r.ok) { say(r.error); bTr.disabled = false; bTr.textContent = "Transcribe"; return; }
+      if (r.started && !trChunk.checked && g.buf && g.buf.duration > CHUNK_OVER) g.trTip = true;
+      say(r.started ? `Transcribing the full audio and ${g.clips.length} clips with ${trModel.value.replace("openai/", "")}… (the first time, the model has to load or download)` : "A transcription is already running. Following that one…");
+      followTr();
+    } catch (e) { say("Transcribe failed: " + e.message); bTr.disabled = false; bTr.textContent = "Transcribe"; }
   };
+  api.fetchApi(ROUTE + "/transcribe_status").then((r) => r.json()).then((r) => { if (r.running) followTr(); }).catch(() => { });   // one was already going (the page was refreshed)
   const mainView = el("div", "gas-col"); mainView.style.gap = "6px";
   const fileLine = el("div", "gas-row"); fileLine.style.position = "relative"; fileLine.append(mainFile.box, bLoadPick, pickIn.el); g.bLoadPick = bLoadPick;
-  mainView.append(vaeRow, grid, mainBtns, sessRow, fileLine);
+  mainView.append(vaeRow, grid, mainBtns, trOpt, sessRow, fileLine);
 
   // --- edit view: toolbar, tracks, voice changer sidebar
   const edView = el("div", "gas-pn gas-ed"); edView.style.display = "none"; edView.tabIndex = 0;
@@ -765,7 +812,7 @@ function build(node) {
       else { const v = await post("/save", { split_name: s.split_name }); g.split = true;
         say(v.ok ? `Saved ${v.count} clips (${r.frames} frames each) to ${v.folder}` : v.error); }
     } catch (e) { say("Split failed: " + e.message); }
-    bSplit.disabled = false; paint(node);
+    bSplit.disabled = false; paint(node); g.checkClips();
   };
   bExport.onclick = async () => {
     const st = settings(node); if (!st.audio_file) { say("Load or record audio first."); return; }
@@ -1418,6 +1465,7 @@ function caps(g) {
   return out;
 }
 function paint(node) {
+  { const c = node._gas?.trChunk; if (c && document.activeElement !== c) c.checked = !!vcState(node).whisper_chunk; }   // follows a loaded workflow or saved edit
   const g = node._gas; if (!g) return;
   const s = settings(node), dur = g.buf ? g.buf.duration : 0;
   const lay = layoutClips(dur, s); g.clips = lay.clips; g.L = lay.L;

@@ -41,6 +41,8 @@ Without them, those buttons tell you what's missing. Everything else works.
 
 **Split and save** writes every clip to `output/geiru_clips/<split name>/` as FLAC files. Audio is always made stereo, since H3 is stereo.
 
+**Open clips folder** opens that folder once the clips have been saved.
+
 **Export** saves the whole edited track as one file, not split, to `output/geiru_audio_exports/`.
 
 **Save edit** and **Load edit** keep an edit under a name so you can come back to it later: the audio file, every cut, track and clip, the unlocked stretches and the voice changer settings. Load edit works on an empty node. Saved edits live in `input/geiru_audio/sessions/` and point at the audio files in your input folder, so leave those where they are. Each time you press Done, an autosave is also kept, and loading that file again offers to restore it.
@@ -92,7 +94,9 @@ Press **Done** to keep your edits. The split uses the edited version.
 ---
 
 ## Transcribe
-Runs Whisper on the whole audio and on each clip. The words show as captions on the timeline, and the `text` output gives the current shot's words. Split and save also writes a `.txt` file for each clip, plus `transcript_timed.txt` with timings.
+Runs Whisper on the full audio and on each clip by itself. It runs in the background and shows its progress, so long audio doesn't time out. The words show as captions on the timeline, and the `text` output gives the current shot's words. Split and save also writes a `.txt` file for each clip, plus `transcript_timed.txt` with timings.
+
+**Chunk transcript at silence** (recommended when the audio is longer than 3 minutes): the full audio is transcribed in pieces of up to 28 seconds, cut at its quiet spots so no word is cut, then put back together with the right times. Each clip still gets its own transcript either way.
 
 ---
 

@@ -359,6 +359,35 @@ def session_load(name):
     return {"ok": True, "name": n, "data": data, "missing": missing}
 
 
+def clips_folder(split_name):
+    """Where Split and save puts this split's clips: output/geiru_clips/<split name>/. Never anywhere else."""
+    return os.path.join(folder_paths.get_output_directory(), CLIPS_DIR, safe_name(split_name or "clips"))
+
+
+def clips_saved(split_name):
+    d = clips_folder(split_name)
+    n = len([f for f in os.listdir(d) if f.endswith((".flac", ".wav"))]) if os.path.isdir(d) else 0
+    return {"ok": True, "exists": n > 0, "count": n, "folder": f"output/{CLIPS_DIR}/{safe_name(split_name or 'clips')}/"}
+
+
+def open_clips_folder(split_name):
+    """Open the saved clips folder in the file manager of the computer ComfyUI runs on.
+    Only ever that one folder: the path is built here from the split name, never taken from the request."""
+    import subprocess
+    import sys
+    d = os.path.realpath(clips_folder(split_name))
+    root = os.path.realpath(os.path.join(folder_paths.get_output_directory(), CLIPS_DIR))
+    if os.path.dirname(d) != root or not os.path.isdir(d):
+        return {"ok": False, "error": "There's no saved clips folder yet. Press Split and save first."}
+    if sys.platform.startswith("win"):
+        os.startfile(d)                                      # noqa: S606 (a folder we built ourselves, no shell)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", d])
+    else:
+        subprocess.Popen(["xdg-open", d])
+    return {"ok": True, "folder": f"output/{CLIPS_DIR}/{os.path.basename(d)}/"}
+
+
 def export_track(b):
     """The whole track as it is now (edits and voice changes included) as ONE file, not split.
     Goes to output/geiru_audio_exports/, numbered so nothing is overwritten."""
@@ -679,6 +708,46 @@ class GeiruAudioSplitter:
 
 # ---------------------------------------------------------------- transcription (Whisper through TrentNodes)
 _tr_lock = threading.Lock()
+# Transcribing runs in the background, and the panel asks how far it is. One long web request would time out on long audio.
+_tr_job = {"running": False, "done": 0, "total": 0, "label": "", "error": None, "result": None, "started": 0.0, "id": 0}
+
+
+def transcribe_start(b):
+    """Start transcribing in the background. Returns straight away."""
+    if not _tr_lock.acquire(blocking=False):
+        return {"ok": True, "started": False, "running": True, "id": _tr_job["id"]}       # one is already going: follow that one
+    try:
+        args = (b.get("audio_file", ""), parse_vc(json.dumps(b.get("vc", {}))), parse_edit(json.dumps(b.get("edit", {}))),
+                float(b.get("clip_seconds", 10)), int(b.get("overlap_frames", 39)), int(b.get("number_of_clips", 0)),
+                str(b.get("model_id") or "openai/whisper-large-v3"), str(b.get("language") or "english"))
+        chunk = bool(b.get("chunk"))
+    except Exception:
+        _tr_lock.release()
+        raise
+    _tr_job.update(running=True, done=0, total=0, label="", error=None, result=None, started=time.time(), id=_tr_job["id"] + 1)
+
+    def work():
+        try:
+            _tr_job["result"] = transcribe(*args, progress=lambda i, n, label="": _tr_job.update(done=i, total=n, label=label), chunk=chunk)
+            _tr_job["done"] = _tr_job["total"]
+        except Exception as e:
+            print(f"[{WHO}] transcribe failed: {e}")
+            _tr_job["error"] = str(e)
+        finally:
+            _tr_job["running"] = False
+            _tr_lock.release()
+
+    threading.Thread(target=work, daemon=True, name="geiru-transcribe").start()
+    return {"ok": True, "started": True, "running": True, "id": _tr_job["id"]}
+
+
+def transcribe_status():
+    j = _tr_job
+    out = {"ok": True, "running": j["running"], "done": j["done"], "total": j["total"], "label": j["label"], "id": j["id"],
+           "seconds": round(time.time() - j["started"], 1) if j["started"] else 0, "error": j["error"]}
+    if not j["running"] and j["result"] is not None:
+        out["result"] = j["result"]
+    return out
 
 
 def transcript_file(src, L, overlap):
@@ -696,31 +765,80 @@ def load_transcript(src, L, overlap):
         return None
 
 
-def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language):
-    """Whisper on the whole audio and on every clip, with the Transcribe Lyrics (Whisper) node from TrentNodes
-    (by Trent, MIT). It gives timestamps, and audio over 30 s is decoded in one flow, so words aren't cut at chunk
-    edges. The model stays loaded between the calls and is freed after the last one."""
+FULL_CHUNK_OVER = 180.0     # seconds: past this, the panel recommends ticking "Chunk transcript at silence"
+FULL_CHUNK_MAX = 28.0       # a piece is never longer than this (Whisper listens 30 s at a time)
+FULL_CHUNK_MIN = 12.0       # ... and, except the last one, never shorter than this
+
+
+def silence_chunks(w, sr, max_s=FULL_CHUNK_MAX, min_s=FULL_CHUNK_MIN):
+    """Cut long audio into pieces at its quietest spots, so no word is cut. Returns [(start_s, end_s, has_sound)].
+    Each cut is the quietest 0.2 s between min_s and max_s after the cut before it."""
+    hop = max(1, int(sr * 0.05))                             # 50 ms steps
+    mono = w.abs().amax(dim=0)
+    n = mono.shape[0] // hop
+    if n < 2:
+        return [(0.0, w.shape[1] / sr, True)]
+    lv = mono[: n * hop].reshape(n, hop).amax(dim=1)
+    smooth = torch.nn.functional.avg_pool1d(lv.view(1, 1, -1), 4, stride=1, padding=2).view(-1)[:n]    # 0.2 s average
+    floor = max(0.004, float(lv.max()) * 0.02)               # under this, a piece counts as silent and is skipped
+    total, out, pos = w.shape[1] / sr, [], 0
+    lo, hi = int(min_s / 0.05), int(max_s / 0.05)
+    while n - pos > hi:
+        cut_at = pos + lo + int(torch.argmin(smooth[pos + lo: pos + hi]))
+        out.append((pos * 0.05, cut_at * 0.05, bool(lv[pos:cut_at].max() > floor)))
+        pos = cut_at
+    out.append((pos * 0.05, total, bool(lv[pos:].max() > floor)))
+    return out
+
+
+def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language, progress=None, chunk=False):
+    """Whisper on the full audio and on every clip by itself, with the Transcribe Lyrics (Whisper) node from
+    TrentNodes (by Trent, MIT). With chunk on (the "Chunk transcript at silence" box), the full audio is transcribed
+    in pieces cut at its quiet spots, and the pieces are put back together with their times. It's recommended for
+    audio over FULL_CHUNK_OVER seconds. Every clip always gets its own pass.
+    The model stays loaded between the calls and is freed after the last one."""
     import nodes
     cls = nodes.NODE_CLASS_MAPPINGS.get("TranscribeLyrics")
     if cls is None:
         raise RuntimeError("TrentNodes isn't installed (or didn't load), so Transcribe can't run.")
     src = split_source(audio_file, vc, edit)
     w, sr = load_audio(src)
-    clips, L = layout(w.shape[1] / sr, seconds, overlap, count)
-    parts = [w] + [cut(w, sr, s, e) for s, e, _ in clips]
-    node, fn, res = cls(), getattr(cls, "FUNCTION", "transcribe"), []
+    dur = w.shape[1] / sr
+    clips, L = layout(dur, seconds, overlap, count)
+    pieces = silence_chunks(w, sr) if chunk else [(0.0, dur, True)]
+    pieces = [p for p in pieces if p[2]] or [(0.0, dur, True)]                      # silent pieces aren't sent to Whisper
+    jobs = [("full", a, cut(w, sr, a, b) if len(pieces) > 1 else w) for a, b, _ in pieces]
+    jobs += [("clip", 0.0, cut(w, sr, a, b)) for a, b, _ in clips]
+    node, fn = cls(), getattr(cls, "FUNCTION", "transcribe")
+    full_text, full_segs, clip_text = [], [], []
     done = False
     try:
-        for i, p in enumerate(parts):
-            last = i == len(parts) - 1
+        for i, (kind, t0, p) in enumerate(jobs):
+            if progress:
+                progress(i, len(jobs), (f"the full audio, part {i + 1} of {len(pieces)}" if len(pieces) > 1 else "the full audio")
+                         if kind == "full" else f"clip {i - len(pieces) + 1} of {len(clips)}")
+            last = i == len(jobs) - 1
             out = getattr(node, fn)({"waveform": p.unsqueeze(0), "sample_rate": sr}, model_id, language, "transcribe", "auto", 1,
                                     not last)                # keep_model_loaded: off on the last call, to free the VRAM
             done = last
+            text = str(out[0]).strip()
+            if kind == "clip":
+                clip_text.append(text)
+                continue
             try:
                 segs = json.loads(out[2]) if len(out) > 2 and out[2] else []
             except Exception:
                 segs = []
-            res.append((str(out[0]).strip(), segs))
+            if text:
+                full_text.append(text)
+            plen = p.shape[1] / sr
+            for c in segs:                                   # times inside the piece -> times in the full audio
+                a, b = c.get("start"), c.get("end")
+                if a is None:
+                    continue
+                a = min(max(0.0, float(a)), plen)
+                b = min(max(a, float(b)), plen) if b is not None else plen
+                full_segs.append([round(t0 + a, 3), round(t0 + b, 3), str(c.get("text", "")).strip()])
     finally:
         if not done:                                         # it stopped part way: free Whisper anyway
             try:
@@ -735,15 +853,14 @@ def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language
                     unload()
             except Exception:
                 pass
-    texts = [t for t, _ in res]
     data = {"model": model_id, "language": language, "source": os.path.basename(src), "frames": int(L),
-            "overlap": int(overlap), "full": texts[0], "clips": texts[1:],
-            "chunks": [[c.get("start"), c.get("end"), str(c.get("text", "")).strip()] for c in res[0][1]]}
+            "overlap": int(overlap), "full": " ".join(full_text), "clips": clip_text, "chunks": full_segs,
+            "full_parts": len(pieces)}
     path = transcript_file(src, L, overlap)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    print(f"[{WHO}] transcribed {os.path.basename(src)} with {model_id}: whole audio + {len(clips)} clips")
+    print(f"[{WHO}] transcribed {os.path.basename(src)} with {model_id}: full audio" + (f" in {len(pieces)} parts" if len(pieces) > 1 else "") + f" + {len(clips)} clips")
     return data
 
 
@@ -830,6 +947,22 @@ try:
                 n += 1
         return web.json_response({"ok": True, "count": n, "folder": f"output/{CLIPS_DIR}/{name}/"})
 
+    @routes.post(ROUTE + "/clips_saved")
+    async def _clips_saved(request):
+        b = await _body(request)
+        try:
+            return web.json_response(clips_saved(b.get("split_name")))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
+    @routes.post(ROUTE + "/open_clips")
+    async def _open_clips(request):
+        b = await _body(request)
+        try:
+            return web.json_response(open_clips_folder(b.get("split_name")))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
     @routes.get(ROUTE + "/sessions")
     async def _sessions(request):
         try:
@@ -875,19 +1008,14 @@ try:
     @routes.post(ROUTE + "/transcribe")
     async def _transcribe(request):
         b = await _body(request)
-        if not _tr_lock.acquire(blocking=False):
-            return web.json_response({"ok": False, "error": "A transcription is already running."})
         try:
-            data = await asyncio.to_thread(
-                transcribe, b.get("audio_file", ""), parse_vc(json.dumps(b.get("vc", {}))), parse_edit(json.dumps(b.get("edit", {}))),
-                float(b.get("clip_seconds", 10)), int(b.get("overlap_frames", 39)), int(b.get("number_of_clips", 0)),
-                str(b.get("model_id") or "openai/whisper-large-v3"), str(b.get("language") or "english"))
-            return web.json_response({"ok": True, **data})
+            return web.json_response(transcribe_start(b))
         except Exception as e:
-            print(f"[{WHO}] transcribe failed: {e}")
             return web.json_response({"ok": False, "error": str(e)})
-        finally:
-            _tr_lock.release()
+
+    @routes.get(ROUTE + "/transcribe_status")
+    async def _transcribe_status(request):
+        return web.json_response(transcribe_status())
 
     @routes.post(ROUTE + "/transcript")
     async def _transcript(request):
