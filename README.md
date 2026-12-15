@@ -85,7 +85,7 @@ A small multi-track audio editor:
 - **Unlock** a stretch to have MiniMax remake just that part of the sound. It shows pink on the timeline. Everything else stays locked.
 - **Crossfade all** sets the fade at every edit point.
 - Undo and redo.
-- **Voice changer** sidebar converts a voice with ChatterBox, onto a new track or in place. It converts the selected clip, or else the track you picked, or else Main. Drop a file on the sidebar to use it as the target voice.
+- **Voice changer** sidebar converts a voice with ChatterBox, onto a new track or in place. It converts the selected clip, or else the track you picked, or else Main. Drop a file on the sidebar to use it as the target voice. While it runs, Convert becomes a Stop button.
 
 **Keys:** Space play · Ctrl+Z / Ctrl+Y undo / redo · Ctrl+X / C / V cut, copy, paste · Delete · W razor · I / O mark in / out · F fit · Home start · hold Shift while scrubbing to snap
 

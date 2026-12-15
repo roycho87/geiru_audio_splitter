@@ -905,6 +905,84 @@ def convert_voice(src_rel, tgt_rel, vc):
     return rel, False
 
 
+# The voice changer runs in the background, so the panel can show how long it's been going and stop it.
+_vc_job = {"running": False, "tid": None, "cancel": False, "stopped": False, "error": None, "result": None, "started": 0.0, "id": 0}
+_vc_job_lock = threading.Lock()
+
+
+def convert_start(vc):
+    if not _vc_lock.acquire(blocking=False):
+        return {"ok": False, "error": "A conversion is already running."}
+    _vc_job.update(running=True, tid=None, cancel=False, stopped=False, error=None, result=None, started=time.time(), id=_vc_job["id"] + 1)
+
+    def work():
+        freed = []
+
+        def free():                                          # exactly once, however the work ends
+            if not freed:
+                freed.append(1)
+                _vc_job["running"] = False
+                _vc_job["tid"] = None
+                _vc_lock.release()
+
+        try:
+            try:
+                _vc_job["tid"] = threading.get_ident()
+                rel, cached = convert_voice(vc.get("source"), vc.get("target"), vc)
+                if _vc_job["cancel"]:
+                    _vc_job["stopped"] = True                # it finished just as Stop was pressed: the result isn't used
+                else:
+                    _vc_job["result"] = {"converted": rel, "cached": cached}
+            except BaseException as e:                       # InterruptedError is what Stop sends
+                if _vc_job["cancel"]:
+                    _vc_job["stopped"] = True
+                    print(f"[{WHO}] voice change stopped")
+                else:
+                    _vc_job["error"] = str(e) or type(e).__name__
+                    print(f"[{WHO}] voice change failed: {e}")
+            finally:
+                with _vc_job_lock:                           # after this, Stop can no longer reach this thread
+                    free()
+            if _vc_job["stopped"]:
+                try:
+                    import gc
+                    gc.collect()
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()             # hand back what the half-done pass was holding
+                except Exception:
+                    pass
+        except BaseException:                                # a late Stop landing during the clean-up: nothing left to do
+            _vc_job["stopped"] = True
+        finally:
+            free()
+
+    threading.Thread(target=work, daemon=True, name="geiru-voice-changer").start()
+    return {"ok": True, "started": True, "id": _vc_job["id"]}
+
+
+def convert_stop():
+    """Stop the running conversion. The model can't be asked nicely, so this raises InterruptedError inside the
+    conversion's own thread (and only that thread); it lands within a moment, between two model steps."""
+    import ctypes
+    with _vc_job_lock:
+        if not _vc_job["running"]:
+            return {"ok": True, "running": False}
+        _vc_job["cancel"] = True
+        tid = _vc_job["tid"]
+        if tid is not None:
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(tid), ctypes.py_object(InterruptedError))
+    return {"ok": True, "running": True}
+
+
+def convert_status():
+    j = _vc_job
+    out = {"ok": True, "running": j["running"], "stopping": bool(j["running"] and j["cancel"]), "stopped": j["stopped"],
+           "error": j["error"], "id": j["id"], "seconds": round(time.time() - j["started"], 1) if j["started"] else 0}
+    if not j["running"] and j["result"]:
+        out.update(j["result"])
+    return out
+
+
 # ---------------------------------------------------------------- routes for the buttons
 try:
     import asyncio
@@ -1051,17 +1129,21 @@ try:
     @routes.post(ROUTE + "/convert")
     async def _convert(request):
         b = await _body(request)
-        vc = parse_vc(json.dumps(b.get("vc", {})))
-        if not _vc_lock.acquire(blocking=False):
-            return web.json_response({"ok": False, "error": "A conversion is already running."})
         try:
-            rel, cached = await asyncio.to_thread(convert_voice, vc.get("source"), vc.get("target"), vc)
-            return web.json_response({"ok": True, "converted": rel, "cached": cached})
+            return web.json_response(convert_start(parse_vc(json.dumps(b.get("vc", {})))))
         except Exception as e:
-            print(f"[{WHO}] voice change failed: {e}")
             return web.json_response({"ok": False, "error": str(e)})
-        finally:
-            _vc_lock.release()
+
+    @routes.get(ROUTE + "/convert_status")
+    async def _convert_status(request):
+        return web.json_response(convert_status())
+
+    @routes.post(ROUTE + "/convert_stop")
+    async def _convert_stop(request):
+        try:
+            return web.json_response(convert_stop())
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
 except Exception as _e:
     print(f"[{WHO}] button routes not loaded: {_e}")
 

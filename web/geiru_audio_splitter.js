@@ -36,6 +36,7 @@ const CSS = `
 .gas-sess .it .au{color:#FAC775;font-size:9px;}
 .gas-sess .hint{color:#888;font-size:10px;}
 .gas-dim{color:#777;}
+.gas-b.pk.stop{background:#A32D2D;border-color:#E24B4A;color:#fff;}
 .gas-pm{display:inline-block;width:18px;height:16px;line-height:15px;text-align:center;margin-left:2px;background:#333;border:1px solid #666;border-radius:3px;color:#eee;font:bold 12px sans-serif;cursor:pointer;user-select:none;vertical-align:middle;}
 .gas-pm:hover{background:#72243E;border-color:#D4537E;}
 .gas-file .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -1226,7 +1227,26 @@ function build(node) {
   bSide.onclick = () => openSide(!g.sideOpen); sX.onclick = () => openSide(false);
   adv.onclick = () => { g.adv = !g.adv; advBox.style.display = g.adv ? "flex" : "none"; adv.textContent = (g.adv ? "▾" : "▸") + " Advanced"; fit(node); };
   pNew.onclick = () => { g.vcPut = "new"; paint(node); }; pRep.onclick = () => { g.vcPut = "replace"; paint(node); };
+  // while a conversion runs, Convert is a Stop button
+  const convIdle = () => { g.converting = false; bConv.disabled = false; bConv.textContent = "Convert"; bConv.classList.remove("stop"); bConv.title = "Run the ChatterBox voice changer."; bar.classList.remove("busy"); };
+  const convBusy = () => { g.converting = true; bConv.disabled = false; bConv.textContent = "■ Stop"; bConv.classList.add("stop"); bConv.title = "Stop the conversion. Nothing is changed."; bar.classList.add("busy"); };
+  const waitConv = async () => {                   // ask how it's going until it's done, stopped or failed
+    let misses = 0;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 700));
+      let r;
+      try { r = await (await api.fetchApi(ROUTE + "/convert_status")).json(); misses = 0; } catch { if (++misses > 40) return { ok: false, error: "Lost touch with ComfyUI." }; continue; }
+      if (r.running) { cvSt.textContent = (r.stopping || g.convStop ? "stopping… " : "converting… ") + mmss(r.seconds); continue; }
+      return r;
+    }
+  };
   bConv.onclick = async () => {
+    if (g.converting) {                            // Stop
+      if (g.convStop) return;
+      g.convStop = true; bConv.disabled = true; bConv.textContent = "Stopping…"; cvSt.textContent = "stopping…";
+      try { await api.fetchApi(ROUTE + "/convert_stop", { method: "POST" }); } catch { }
+      return;
+    }
     const v = vcState(node), E = g.E;
     if (!g.src) return;
     if (!v.target) { cvSt.textContent = "Pick, load or record a target voice first."; return; }
@@ -1244,11 +1264,13 @@ function build(node) {
     else piece = sliceBuf(g.mainBuf, range[0], range[1]);
     if (!piece || piece.duration < 0.05) { cvSt.textContent = "There's no sound there to convert."; return; }
     const pos = sb ? sb.pos : range[0], from = sb ? E.tracks[sb.tr || 1].name : trk ? E.tracks[trk].name : "Main";
-    stop(node); bConv.disabled = true; bar.classList.add("busy"); cvSt.textContent = "converting…";
+    stop(node); g.convStop = false; convBusy(); cvSt.textContent = "converting…";
     try {
       const rel = await upload(toWav(piece), `vc_${Date.now().toString(36)}.wav`, "geiru_audio/vc_src");
-      const r = await (await api.fetchApi(ROUTE + "/convert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vc: { ...v, source: rel } }) })).json();
-      if (!r.ok) { cvSt.textContent = r.error; }
+      let r = g.convStop ? { ok: true, stopped: true } : await (await api.fetchApi(ROUTE + "/convert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vc: { ...v, source: rel } }) })).json();
+      if (r.ok && r.started) { if (g.convStop) { try { await api.fetchApi(ROUTE + "/convert_stop", { method: "POST" }); } catch { } } r = await waitConv(); }
+      if (r.stopped) { cvSt.textContent = "stopped · nothing was changed"; }
+      else if (r.error || !r.converted) { cvSt.textContent = r.error || "Convert failed."; }
       else {
         const cb = await decodeRel(r.converted); g.blockBufs.set(r.converted, cb);
         const len = Math.min(cb.duration, piece.duration), rep = g.vcPut === "replace";
@@ -1272,7 +1294,7 @@ function build(node) {
         cvSt.textContent = rep ? `converted · replaced on ${from}` : sb || whole ? `converted · on a new track, ${from} is muted` : "converted · on a new track. Silence or mute the original stretch to hear only the new voice.";
       }
     } catch (e) { cvSt.textContent = "Convert failed: " + e.message; }
-    bConv.disabled = false; bar.classList.remove("busy");
+    g.convStop = false; convIdle();
   };
 
   const dom = node.addDOMWidget("audio_splitter", "GEIRU_AUDIO_SPLITTER", root, { serialize: false, getMinHeight: () => contentHeight(root) ?? 400 });
