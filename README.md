@@ -1,4 +1,6 @@
-# Geiru Audio Splitter
+# Geiru Clown Creator
+
+*Formerly Geiru Audio Splitter. Workflows saved with the old name still load.*
 
 A ComfyUI node for making long MiniMax H3 videos with one long audio track. Load or record the audio, edit it, and split it into H3-length clips. Each run gives out the clip for the current shot, as plain audio and as a masked audio latent that's ready for the sampler.
 

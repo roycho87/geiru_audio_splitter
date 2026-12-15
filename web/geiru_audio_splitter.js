@@ -1,4 +1,4 @@
-// Geiru Audio Splitter: loader, record, settings, buttons, clip timeline with a tiny viewer that
+// Geiru Clown Creator (internal name GeiruAudioSplitter): loader, record, settings, buttons, clip timeline with a tiny viewer that
 // rides the playhead, and an Edit screen: a small multi-track audio editor with the ChatterBox voice changer in a sidebar.
 // The editor's layout (tracks with mute / solo, grouped toolbar, in / out, blade, scrubbing) follows Nekodificador's
 // NKD Audio Timeline from ComfyUI-NKD-Preview-Tools (GPL-3.0).

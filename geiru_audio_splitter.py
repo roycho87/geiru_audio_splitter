@@ -1,4 +1,4 @@
-"""Geiru Audio Splitter.
+"""Geiru Clown Creator (was Geiru Audio Splitter; the internal name GeiruAudioSplitter is kept so old workflows still load).
 
 Load one long audio file (or record it), edit it, split it into overlapping H3-length clips, and send out the clip
 for the current shot, as plain audio and as an encoded audio latent with a noise mask (unlocked stretches are re-made
@@ -31,7 +31,7 @@ import torch
 import folder_paths
 
 FPS = 24
-WHO = "Geiru Audio Splitter"
+WHO = "Geiru Clown Creator"
 ROUTE = "/geiru_audio_splitter"
 SUBFOLDER = "geiru_audio"            # uploads, recordings and converted voices live in input/geiru_audio/
 SESS_DIR = "geiru_audio/sessions"     # input/geiru_audio/sessions/<name>.json: saved edit sessions (Save edit / Load edit)
@@ -586,7 +586,7 @@ def clip_mask(samples, s, e, unlocks):
 
 # ---------------------------------------------------------------- the node
 class GeiruAudioSplitter:
-    CATEGORY = "Geiru Audio Splitter"
+    CATEGORY = "Geiru Clown Creator"
     DESCRIPTION = ("Load or record one long audio file, edit it, split it into overlapping H3-length clips, and send out "
                    "the clip for the current shot: as plain audio (for a reference) and as an encoded audio latent whose "
                    "unlocked stretches MiniMax re-makes. Use the node's buttons to split, edit, save and clear; "
@@ -1149,4 +1149,4 @@ except Exception as _e:
 
 
 NODE_CLASS_MAPPINGS = {"GeiruAudioSplitter": GeiruAudioSplitter}
-NODE_DISPLAY_NAME_MAPPINGS = {"GeiruAudioSplitter": "Geiru Audio Splitter"}
+NODE_DISPLAY_NAME_MAPPINGS = {"GeiruAudioSplitter": "Geiru Clown Creator"}
