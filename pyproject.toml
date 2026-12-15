@@ -1,7 +1,7 @@
 [project]
 name = "geiru-audio-splitter"
 description = "Load or record one long audio track, edit it in a small multi-track editor, and split it into MiniMax H3-length clips. Each run gives out the current shot's clip as audio and as a masked audio latent, with an optional ChatterBox voice changer and Whisper transcription."
-version = "1.1.0"
+version = "1.1.1"
 license = { text = "GPL-3.0" }
 
 [project.urls]
@@ -9,4 +9,4 @@ Repository = "https://github.com/roycho87/geiru_audio_splitter"
 
 [tool.comfy]
 PublisherId = "roycho87"
-DisplayName = "Geiru Clown Creator"
+DisplayName = "Geiru Audio Splitter"
