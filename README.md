@@ -11,6 +11,8 @@ I was doing that with my own [audio splitter workflow](https://github.com/roycho
 
 I made it so that anybody can do the same thing, by putting a voice recorder, a voice changer, an audio editor, transcription and the clip splitting all into one node that you can download for free.
 
+It's my Clown Creator: the audio side of how I make Geiru.
+
 ---
 
 ## Install
