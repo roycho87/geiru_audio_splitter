@@ -64,6 +64,14 @@ const CSS = `
 .gas-col{display:flex;flex-direction:column;gap:4px;}
 .gas-gl{color:#777;font-size:10px;}
 .gas-lb{color:#999;width:66px;flex:0 0 66px;}
+.gas-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0;}
+.gas-tab{padding:3px 10px;border-radius:4px;background:#2a2a2a;border:1px solid #444;color:#bbb;cursor:pointer;font:12px sans-serif;user-select:none;}
+.gas-tab.on{background:#72243E;border-color:#D4537E;color:#fff;}
+.gas-tab.act{background:transparent;border:1px dashed #D4537E;color:#ED93B1;}
+.gas-latnote{background:#3a1f2c;border:1px solid #D4537E;border-radius:5px;padding:5px 8px;margin:2px 0 4px;color:#F4C0D1;font:12px/1.45 sans-serif;}
+.gas-sepbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#232323;border:1px solid #3a3a3a;border-radius:5px;padding:4px 8px;margin:3px 0;font:12px sans-serif;color:#ddd;}
+.gas-sepbar select{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:3px;}
+.gas-sepbar label{white-space:nowrap;cursor:pointer;}
 .gas-seg{display:inline-flex;border:1px solid #4a4a4a;border-radius:4px;overflow:hidden;}
 .gas-seg span{padding:2px 8px;cursor:pointer;color:#bbb;white-space:nowrap;}
 .gas-seg span.on{background:#72243E;color:#fff;}
@@ -99,6 +107,8 @@ const CSS = `
 .gas-trc:hover{background:#2c2c2c;}
 .gas-trc.on{background:#4b1528;color:#fff;}
 .gas-trc b{flex:0 0 16px;font-weight:400;color:#ED93B1;text-align:right;}
+.gas input[type=number]::-webkit-inner-spin-button,.gas input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+.gas input[type=number]{-moz-appearance:textfield;}
 .gas-spin{display:inline-flex;flex-direction:column;gap:1px;user-select:none;}
 .gas-spin span{display:block;width:16px;height:9px;line-height:9px;font-size:7px;text-align:center;color:#bbb;background:#2c2c2c;border-radius:2px;cursor:pointer;font-family:sans-serif;}
 .gas-spin span:hover{color:#fff;background:#72243E;}
@@ -154,6 +164,20 @@ function hideWidget(w) {
   w.hidden = true;
   w.computeSize = () => [0, -4];
   w.type = "hidden";
+  w.options = Object.assign({}, w.options, { socketless: true });   // no input dot for a box the panel replaces
+}
+// The newer frontend gives every box an input dot. Hidden boxes have almost no height, so their dots pile up just
+// above the real inputs and get in the way of grabbing them. Take those dots off (never one with a wire in it).
+function dropHiddenSockets(node) {
+  if (!node.inputs) return;
+  for (let i = node.inputs.length - 1; i >= 0; i--) {
+    const inp = node.inputs[i];
+    const nm = inp?.widget?.name;
+    if (nm && HIDDEN.includes(nm) && inp.link == null) {
+      if (node.removeInput) node.removeInput(i); else node.inputs.splice(i, 1);
+    }
+  }
+  node.setDirtyCanvas?.(true, true);
 }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 // overlap sits on the H3 grid (5, 22, 39, 56 … = 5 + 17n), and is never more than half a clip, so clip 1 can't reach clip 3
@@ -215,7 +239,11 @@ function toWav(buf) {
 const segLen = (s) => (s.sil != null ? s.sil : s.b - s.a);
 const totalLen = (E) => E.segs.reduce((a, s) => a + segLen(s), 0);
 const freshEdit = (dur, xf = 12) => ({ segs: [{ a: 0, b: dur }], blocks: [], tracks: [{ name: "Main" }], unlocks: [], xfDefault: xf });
-const audible = (E, i) => (E.tracks.some((t) => t.solo) ? !!E.tracks[i]?.solo : !E.tracks[i]?.mute);
+const audible = (E, i) => {                      // a separated track (a folder) isn't played itself: its parts are
+  const t = E.tracks[i]; if (!t || t.folder) return false;
+  const p = t.parent != null ? E.tracks[t.parent] : null;
+  return E.tracks.some((k) => k.solo) ? !!t.solo || !!p?.solo : !t.mute && !p?.mute;
+};
 const segsPlain = (E, dur) => E.segs.length === 1 && E.segs[0].sil == null && E.segs[0].a < 1e-6 && Math.abs(E.segs[0].b - dur) < 1e-3;
 function normalize(E) {                          // older saves had one unnamed lane of blocks
   if (!Array.isArray(E.tracks) || !E.tracks.length) E.tracks = [{ name: "Main" }];
@@ -225,6 +253,63 @@ function normalize(E) {                          // older saves had one unnamed 
 function pruneTracks(E) {                        // tracks stay even when their clips are deleted (an empty track only goes with its ×)
   for (const b of E.blocks) if (!(b.tr >= 1 && b.tr < E.tracks.length)) b.tr = Math.max(1, Math.min(E.tracks.length - 1, b.tr | 0));
 }
+function trackInsert(E, at, list) {                 // put tracks in at a position; clips and parts after it move down
+  const n = list.length;
+  for (const b of E.blocks) if (b.tr >= at) b.tr += n;
+  for (const t of E.tracks) if (t.parent != null && t.parent >= at) t.parent += n;
+  E.tracks.splice(at, 0, ...list);
+}
+function trackRemove(E, idxs) {                     // take tracks out with their clips
+  const gone = new Set(idxs), map = []; let k = 0;
+  E.tracks.forEach((t, i) => { map[i] = gone.has(i) ? -1 : k++; });
+  E.blocks = E.blocks.filter((b) => !gone.has(b.tr)); for (const b of E.blocks) b.tr = map[b.tr];
+  E.tracks = E.tracks.filter((t, i) => !gone.has(i)); for (const t of E.tracks) if (t.parent != null) t.parent = map[t.parent];
+}
+const kidsOf = (E, i) => E.tracks.map((t, j) => (t.parent === i ? j : -1)).filter((j) => j >= 0);
+function foldClose(E, i) {                          // close a separated track: its parts are kept on it, out of the list
+  const ks = kidsOf(E, i), t = E.tracks[i];
+  t.kids = ks.map((j) => ({ track: clone(E.tracks[j]), blocks: clone(E.blocks.filter((b) => b.tr === j)) }));
+  trackRemove(E, ks); E.tracks[i].open = false;
+}
+function foldOpen(E, i) {
+  const t = E.tracks[i], kids = t.kids || []; delete t.kids; t.open = true;
+  trackInsert(E, i + 1, kids.map((k) => ({ ...k.track, parent: i })));
+  kids.forEach((k, n) => { for (const b of k.blocks) E.blocks.push({ ...b, tr: i + 1 + n }); });
+}
+// A track separated from its source files (sep.src): every part's clips copy the separated track's own clips, with
+// the part's file in place of the original. Main is cut into clips the same way its pieces play (crossfades too).
+// It runs once, when the track is separated; after that each part is its own track and every tool works on it.
+//
+function mainAsBlocks(E, rel, dur) {
+  const lens = E.segs.map(segLen), out = [];
+  const half = E.segs.map((s, i) => (i > 0 && s.xf ? Math.min(s.xf / FPS / 2, lens[i - 1] / 2, lens[i] / 2) : 0));
+  let t = 0;
+  E.segs.forEach((s, i) => {
+    const l = lens[i], hin = half[i], hout = i < E.segs.length - 1 ? half[i + 1] : 0;
+    if (s.sil == null && l > 1e-6) out.push({ rel, pos: t - hin, off: s.a - hin, len: l + hin + hout, fin: 2 * hin, fout: 2 * hout, dur, sine: 1 });
+    t += l;
+  });
+  return out;
+}
+function followParts(E, srcRel, srcDur) {
+  E.tracks.forEach((t, i) => {
+    if (!t.folder || !t.sep?.src) return;
+    const base = i === 0 ? mainAsBlocks(E, srcRel, srcDur) : E.blocks.filter((b) => b.tr === i);
+    const make = (pt, tr) => base.flatMap((b) => {
+      const rel = t.sep.stems?.[b.rel]?.[pt.part]; if (!rel) return [];
+      const k = { ...b, rel, tr }, gn = (b.gain || 0) + (pt.gain || 0);
+      if (gn) k.gain = gn; else delete k.gain; return [k];
+    });
+    if (t.kids) { for (const k of t.kids) k.blocks = make(k.track, 0); return; }
+    for (const j of kidsOf(E, i)) { const pt = E.tracks[j]; E.blocks = E.blocks.filter((b) => b.tr !== j).concat(make(pt, j)); }
+  });
+}
+// Every file an edit plays: its clips, and the clips kept inside closed separated tracks.
+const relsOf = (E) => (E ? [...E.blocks, ...E.tracks.flatMap((t) => (t.kids || []).flatMap((k) => k.blocks))].map((b) => b.rel) : []);
+// Is there a track left to separate? Not one already separated, not a part, not an empty extra track.
+const canSeparate = (E) => E.tracks.some((t, i) => !t.folder && t.parent == null && (i === 0 || E.blocks.some((b) => b.tr === i)));
+const partOfSrc = (E, tr) => { const t = E.tracks[tr]; return t && t.parent != null && E.tracks[t.parent]?.sep?.src ? t.parent : -1; };
+const partsOf = (E, i) => { const t = E.tracks[i]; return t.kids ? t.kids.map((k) => k.track) : kidsOf(E, i).map((j) => E.tracks[j]); };
 const trivial = (E, dur) => !E.blocks.length && audible(E, 0) && segsPlain(E, dur);
 function splitAt(E, t) {                       // make a boundary at t; returns the index of the piece that starts there
   let p = 0;
@@ -325,9 +410,14 @@ function renderEdit(E, src, blockBufs, mainOnly) {
     }
     t += l;
   });
-  for (const b of mainOnly ? [] : E.blocks) {
+  const list = mainOnly ? [] : E.blocks.filter((b) => !b.mute && audible(E, b.tr));
+  if (!mainOnly) {                                   // a closed separated track: its unmuted parts play
+    const so = E.tracks.some((k) => k.solo);
+    for (const t of E.tracks) if (t.kids && (so ? t.solo : !t.mute)) for (const k of t.kids) if (!k.track.mute) list.push(...k.blocks.filter((b) => !b.mute));
+  }
+  for (const b of list) {
     const bb = blockBufs.get(b.rel);
-    if (!bb || !audible(E, b.tr)) continue;
+    if (!bb) continue;
     const B = [...Array(bb.numberOfChannels)].map((_, c) => bb.getChannelData(c));
     const n0 = Math.round(b.pos * sr), len = Math.round(b.len * sr), s0 = Math.round(b.off * sr);
     const fi = Math.round((b.fin || 0) * sr), fo = Math.round((b.fout || 0) * sr);
@@ -336,8 +426,8 @@ function renderEdit(E, src, blockBufs, mainOnly) {
       const n = n0 + k, si = s0 + k;
       if (n < 0 || n >= N || si < 0 || si >= bb.length) continue;
       let gn = vol;
-      if (fi && k < fi) gn *= k / fi;
-      if (fo && len - k <= fo) gn *= (len - k) / fo;
+      if (fi && k < fi) gn *= b.sine ? Math.sin((k / fi) * Math.PI / 2) : k / fi;
+      if (fo && len - k <= fo) gn *= b.sine ? Math.sin(((len - k) / fo) * Math.PI / 2) : (len - k) / fo;
       for (let c = 0; c < ch; c++) O[c][n] += (B.length > c ? B[c][si] : B[0][si]) * gn;
     }
   }
@@ -405,7 +495,7 @@ function creditLine(cls, items) {                 // "Credits: name (what) · na
   return d;
 }
 // ------------------------------------------------------------------ build the panel
-const HW = 110, RH = 28, LH = 88;
+const HW = 110, RH = 28, LH = 88, IND = 24;          // IND: how far a separated part sits in, under its track
 const MIN_W = 500, SIDE_W = 210;                   // the node never gets narrower than its buttons need
 const minW = (node) => MIN_W + (node._gas?.sideOpen ? SIDE_W : 0);                 // editor canvas: track-header width, ruler height, lane height
 const UNDO = new Map();                            // undo / redo per node id, so it outlives a ComfyUI undo that re-makes the node
@@ -428,13 +518,14 @@ function build(node) {
               v0: 0, v1: 1, drag: null, clips: [], L: 0, split: false, ph: 0, playing: -1, node_src: null, grain: null,
               raf: null, shot: 1, shotHow: "", view: "main", adv: false, rec: null, sideOpen: false, activeTr: -1, vcPut: "new", files: [] };
   node._gas = g;
-  const stacks = () => { let s = UNDO.get(node.id); if (!s) { s = { u: [], r: [] }; UNDO.set(node.id, s); } return s; };
+  const stacks = () => { const k = node.id + ":" + (g.tab || "aud"); let s = UNDO.get(k); if (!s) { s = { u: [], r: [] }; UNDO.set(k, s); } return s; };
   const changed = () => { g.split = false; paint(node); g.loadTr?.(); };
   const root = el("div", "gas");
   const credit = creditLine("gas-credit", [
-    ["diodiogod", "voice changer", "https://github.com/diodiogod/TTS-Audio-Suite", "The ChatterBox voice changer from TTS Audio Suite"],
+    ["diodiogod", "voice changer", "https://github.com/diodiogod/TTS-Audio-Suite", "The ChatterBox voice changer, built in from TTS Audio Suite"],
     ["Nekodificador", "editor layout", "https://github.com/Nekodificador/ComfyUI-NKD-Preview-Tools", "The editor's layout follows the NKD Audio Timeline"],
-    ["Trent", "Whisper", "https://github.com/TrentHunter82/TrentNodes", "Transcribe runs the Transcribe Lyrics (Whisper) node from TrentNodes"]]);
+    ["Trent", "Whisper", "https://github.com/TrentHunter82/TrentNodes", "Transcribe uses the Whisper code from TrentNodes, built in"],
+    ["christian-byrne", "audio separation", "https://github.com/christian-byrne/audio-separation-nodes-comfyui", "Separate audio tracks and Vocals only run Demucs the way his audio separation nodes do"]]);
 
   const fileRow = (icon, color) => {
     const box = el("div", "gas-file");
@@ -458,6 +549,16 @@ function build(node) {
 
   // --- settings
   const wRow = (label, input, tip) => { const r = el("div", "gas-w"); const l = el("span", null, label); l.title = tip || ""; r.title = tip || ""; r.append(l, input); return r; };
+  const pmPair = (onStep, tipM, tipP, gate) => {   // side-by-side − / + buttons (easier to hit than tiny up/down arrows)
+    const w = el("span"); w.style.cssText = "display:inline-flex;gap:2px;flex:0 0 auto;";
+    const m = el("span", "gas-pm", "−"), p = el("span", "gas-pm", "+"); m.title = tipM; p.title = tipP;
+    for (const [b, d] of [[m, -1], [p, 1]]) {
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (gate && gate.disabled) return; onStep(d); });
+      b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+    }
+    w.append(m, p); return w;
+  };
+  g.pmPair = pmPair;
   const num = (wname, step, min, max) => {
     const i = el("input"); i.type = "number"; i.step = step; i.min = min; i.max = max;
     i.onchange = () => { const w = W(node, wname); if (w) w.value = +i.value; changed(); };
@@ -479,9 +580,7 @@ function build(node) {
   };
   inSec.addEventListener("keydown", (e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setSec(clipFrames(+W(node, "clip_seconds").value) + (e.key === "ArrowUp" ? 17 : -17)); } });
   inSec.addEventListener("wheel", (e) => { if (document.activeElement !== inSec) return; e.preventDefault(); setSec(clipFrames(+W(node, "clip_seconds").value) + (e.deltaY < 0 ? 17 : -17)); }, { passive: false });
-  const spin = el("span", "gas-spin"); const sUp = el("span", null, "▲"), sDn = el("span", null, "▼"); sUp.title = "17 frames longer"; sDn.title = "17 frames shorter"; spin.append(sUp, sDn);
-  const step = (d) => (e) => { e.preventDefault(); e.stopPropagation(); setSec(clipFrames(+W(node, "clip_seconds").value) + d); };
-  sUp.addEventListener("pointerdown", step(17)); sDn.addEventListener("pointerdown", step(-17));
+  const secPm = pmPair((d) => setSec(clipFrames(+W(node, "clip_seconds").value) + 17 * d), "17 frames shorter", "17 frames longer", inSec);
   inSec.onchange = () => {                         // typed seconds round UP to the next H3 length (a shown value like 9.417 stays put)
     const typed = Math.max(0.01, parseFloat(inSec.value) || 10), f = Math.ceil(typed * FPS - 0.05);
     setSec(Math.max(5, 5 + 17 * Math.ceil((f - 5) / 17)));
@@ -491,16 +590,22 @@ function build(node) {
   for (const o of W(node, "audio_vae")?.options?.values || ["none"]) { const op = el("option", null, o); op.value = o; inVae.append(op); }
   inVae.onchange = () => { const w = W(node, "audio_vae"); if (w) w.value = inVae.value; node.setDirtyCanvas?.(true, true); };
   const secLabel = el("span", null, ""); secLabel.style.color = "#999";
-  const secWrap = el("span"); secWrap.style.cssText = "display:flex;align-items:center;gap:4px;"; inSec.style.width = "50px"; secWrap.append(inSec, spin, secLabel);
+  const secWrap = el("span"); secWrap.style.cssText = "display:flex;align-items:center;gap:4px;"; inSec.style.width = "50px"; secWrap.append(inSec, secLabel, secPm);
   const nLabel = el("span"); nLabel.style.color = "#ddd";
   const nWrap = el("span"); nWrap.style.cssText = "display:flex;align-items:center;gap:4px;"; inN.style.width = "40px"; nWrap.append(nLabel, inN);
-  inOv.style.width = "50px";
+  inOv.style.width = "50px"; inOv.type = "text"; inOv.inputMode = "numeric";
+  const ovPm = pmPair((d) => {                     // overlap steps through the H3 sizes: 0, 5, 22, 39, 56...
+    const cur = +W(node, "overlap_frames")?.value || 0, nx = d > 0 ? (cur < 5 ? 5 : cur + 17) : (cur <= 5 ? 0 : cur - 17);
+    g.ovWant = snapOv(nx); const o = fixOv(g.ovWant); if (o < g.ovWant) say(`Overlap ${g.ovWant} is more than half a ${clipFrames(+W(node, "clip_seconds").value)}-frame clip, so it's ${o} for now.`); changed();
+  }, "Less overlap (17 frames)", "More overlap (17 frames)", inOv);
+  const ovWrap = el("span"); ovWrap.style.cssText = "display:flex;align-items:center;gap:4px;"; ovWrap.append(inOv, ovPm);
+  const nPad = el("span"); nPad.style.cssText = "display:inline-block;width:42px;flex:0 0 auto;";      // keeps the clips number lined up with the numbers above
   const grid = el("div", "gas-grid");
   grid.append(
     wRow("clip_seconds", secWrap, "Clip length, snapped to an H3 length (5 + 17k frames at 24 fps)."),
-    wRow("overlap", inOv, "overlap_frames: frames each clip shares with the clip before it."),
+    wRow("overlap", ovWrap, "overlap_frames: frames each clip shares with the clip before it."),
     wRow("split_name", inName, "Folder name for the clips."),
-    wRow("clips", nLabel, "How many clips the file makes at this clip length and overlap."));
+    wRow("clips", (() => { const w = el("span"); w.style.cssText = "display:flex;align-items:center;gap:4px;"; w.append(nLabel, nPad); return w; })(), "How many clips the file makes at this clip length and overlap."));
   const vaeRow = wRow("audio_vae", inVae, "The H3 audio VAE, loaded inside the node for the audio_latent output. none = only the audio output works.");
 
   // --- main buttons
@@ -511,7 +616,7 @@ function build(node) {
   const bSplit = btn("Split and save", "Cut every clip and save them to output/geiru_clips/<split_name>/ as FLAC files (lossless, smaller than wav). (Run doesn't need this: it cuts the clip for the current shot by itself.)", "pk");
   const bExport = btn("Export", "Save the whole track as ONE file, not split: what you hear now, with your edits and voice changes. Goes to output/geiru_audio_exports/ (a different folder from the split clips), as a FLAC file, numbered so nothing is overwritten.");
   const bClear = btn("Clear", "Remove the split clips from temp. (The × on the file row removes the loaded audio.)");
-  const bTr = btn("Transcribe", "Write down the words: the full audio and every clip by itself, with Whisper (the Transcribe Lyrics node from TrentNodes). With Chunk transcript at silence ticked, the full audio is done in pieces cut at its quiet spots, then put back together. The text output gives the words for the current shot.");
+  const bTr = btn("Transcribe", "Write down the words: the full audio and every clip by itself, with Whisper (built in, from TrentNodes by Trent). With Chunk transcript at silence ticked, the full audio is done in pieces cut at its quiet spots, then put back together. The text output gives the words for the current shot.");
   const bSessLoad = btn("Load edit", "Bring back an edit you saved earlier: the audio file, every cut, track, clip, fade, volume, unlocked stretch, the voice changer settings and the clip length. You don't need to load audio first.");
   const bSessSave = btn("Save edit", "Save the edit as it is now, under a name, so you can come back to it later (Load edit). Saved in input/geiru_audio/sessions/.");
   const bAuto = btn("Restore last edit of this file", "This file was edited before. Bring that edit back.", "pk"); bAuto.style.display = "none";
@@ -536,10 +641,10 @@ function build(node) {
   trModel.title = "Whisper model. large-v3 is the accurate one; smaller ones are faster."; trLang.title = "Language of the speech";
   const fillSel = (se, opts, cur) => { se.innerHTML = ""; for (const o of opts) { const op = el("option", null, String(o).replace("openai/", "")); op.value = o; se.append(op); } if (opts.includes(cur)) se.value = cur; };
   fillSel(trModel, ["openai/whisper-large-v3"], "openai/whisper-large-v3"); fillSel(trLang, ["english", "auto"], "english");
-  api.fetchApi("/object_info/TranscribeLyrics").then((r) => r.json()).then((j) => {
-    const inp = j?.TranscribeLyrics?.input?.required; if (!inp) { g.noWhisper = true; return; }
+  api.fetchApi(ROUTE + "/whisper_options").then((r) => r.json()).then((j) => {      // built-in Whisper: the model list (local ones in models/whisper first)
+    if (!j?.ok) { g.noWhisper = j?.error || "Whisper couldn't load"; return; }
     const v = vcState(node), pickOr = (list, want, dflt) => (list.includes(want) ? want : dflt);
-    fillSel(trModel, inp.model[0], pickOr(inp.model[0], v.whisper_model, "openai/whisper-large-v3")); fillSel(trLang, inp.language[0], pickOr(inp.language[0], v.whisper_lang, "english"));
+    fillSel(trModel, j.models, pickOr(j.models, v.whisper_model, "openai/whisper-large-v3")); fillSel(trLang, j.languages, pickOr(j.languages, v.whisper_lang, "english"));
   }).catch(() => { });
   trModel.onchange = () => setVc(node, { whisper_model: trModel.value }); trLang.onchange = () => setVc(node, { whisper_lang: trLang.value });
   trHd.append(trT, trModel, trLang);
@@ -550,6 +655,10 @@ function build(node) {
   trOpt.title = "Transcribe the full audio in pieces of up to 28 seconds, cut at its quiet spots so no word is cut, then put the pieces back together with their times. Steadier and better timed on long audio. Each clip still gets its own transcript either way.";
   trOpt.append(trChunk, el("span", null, "Chunk transcript at silence"), el("span", "gas-dim", "· recommended when the audio is longer than 3 minutes"));
   trChunk.onchange = () => setVc(node, { whisper_chunk: trChunk.checked }); g.trChunk = trChunk;
+  const trVoc = el("input"); trVoc.type = "checkbox"; trVoc.checked = !!vcState(node).whisper_vocals;
+  const trVocL = el("label", "gas-opt"); trVocL.title = "Take the music out first (built-in Demucs), so Whisper hears just the voice. Better words over loud music. Only used for transcribing: your audio doesn't change.";
+  trVocL.append(trVoc, el("span", null, "Vocals only"), el("span", "gas-dim", "· takes the music out before transcribing"));
+  trVoc.onchange = () => setVc(node, { whisper_vocals: trVoc.checked }); g.trVoc = trVoc;
   const trFull = el("div", "gas-trfull"), trList = el("div", "gas-trlist");
   trPn.append(trHd, trFull, trList);
   const reqBody = () => ({ ...settings(node), vc: vcState(node), edit: editState(node) });
@@ -597,11 +706,11 @@ function build(node) {
   };
   bTr.onclick = async () => {
     if (!settings(node).audio_file) { say("Load or record audio first."); return; }
-    if (g.noWhisper) { say("TrentNodes isn't installed, so Transcribe can't run."); return; }
+    if (g.noWhisper) { say("Transcribe can't run: " + g.noWhisper + ". The transformers library is needed (it comes with this node's requirements)."); return; }
     bTr.disabled = true; bTr.textContent = "Transcribing…";
     try {
       const r = await (await api.fetchApi(ROUTE + "/transcribe", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...reqBody(), model_id: trModel.value, language: trLang.value, chunk: trChunk.checked }) })).json();
+        body: JSON.stringify({ ...reqBody(), model_id: trModel.value, language: trLang.value, chunk: trChunk.checked, vocals: trVoc.checked }) })).json();
       if (!r.ok) { say(r.error); bTr.disabled = false; bTr.textContent = "Transcribe"; return; }
       if (r.started && !trChunk.checked && g.buf && g.buf.duration > CHUNK_OVER) g.trTip = true;
       say(r.started ? `Transcribing the full audio and ${g.clips.length} clips with ${trModel.value.replace("openai/", "")}… (the first time, the model has to load or download)` : "A transcription is already running. Following that one…");
@@ -611,7 +720,8 @@ function build(node) {
   api.fetchApi(ROUTE + "/transcribe_status").then((r) => r.json()).then((r) => { if (r.running) followTr(); }).catch(() => { });   // one was already going (the page was refreshed)
   const mainView = el("div", "gas-col"); mainView.style.gap = "6px";
   const fileLine = el("div", "gas-row"); fileLine.style.position = "relative"; fileLine.append(mainFile.box, bLoadPick, pickIn.el); g.bLoadPick = bLoadPick;
-  mainView.append(vaeRow, grid, mainBtns, trOpt, sessRow, fileLine);
+  const trOpts = el("div", "gas-row"); trOpts.style.cssText = "gap:14px;flex-wrap:wrap;"; trOpts.append(trOpt, trVocL); trVocL.style.cssText = "display:flex;gap:6px;align-items:center;color:#aaa;font-size:11px;cursor:pointer;";
+  mainView.append(vaeRow, grid, mainBtns, trOpts, sessRow, fileLine);
 
   // --- edit view: toolbar, tracks, voice changer sidebar
   const edView = el("div", "gas-pn gas-ed"); edView.style.display = "none"; edView.tabIndex = 0;
@@ -636,12 +746,14 @@ function build(node) {
   const eRip = tb("Ripple delete", "Cut the selection out of Main and close the gap. (Delete)"), eSil = tb("Silence", "Silence the selection on the track you're working in (its name is highlighted; Main if none). On Main the stretch becomes silence. On another track the stretch is cut out of its clips and the gap stays.");
   const eSpaceN = el("input"); eSpaceN.type = "number"; eSpaceN.value = "1.00"; eSpaceN.step = 0.01; eSpaceN.min = 0.01; eSpaceN.title = "Seconds of space to add";
   eSpaceN.onchange = () => { eSpaceN.value = Math.max(0.01, +eSpaceN.value || 1).toFixed(2); };
-  const eSpace = tb("", "Add silence at the playhead; everything after it moves along.", "sp"); eSpace.append("Insert ", eSpaceN, " s space");
+  const eSpace = tb("", "Add silence at the playhead; everything after it moves along.", "sp"); eSpaceN.type = "text"; eSpaceN.style.width = "34px";
+  eSpace.append("Insert ", eSpaceN, " s space", pmPair((d) => { eSpaceN.value = Math.max(0.01, (+eSpaceN.value || 1) + d * 0.25).toFixed(2); }, "0.25 s less", "0.25 s more"));
   eSpaceN.addEventListener("click", (e) => e.stopPropagation());
   eSpaceN.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") eSpace.onclick(); });
   const eUnlock = tb("🔓 Unlock", "MiniMax re-makes the sound in the selection (audio_latent output). The rest stays locked. Press again on an unlocked selection to lock it.", "pk");
   const eXfN = el("input"); eXfN.type = "number"; eXfN.min = 1; eXfN.max = 96; eXfN.step = 1; eXfN.title = "Default crossfade length in frames (12 = half a second)";
-  const eXfAll = tb("", "Add a crossfade at every edit point on Main. Click the diamond on a join to turn one on or off; drag its edges to change its length.", "sp"); eXfAll.append("Crossfade all ", eXfN, " fr");
+  const eXfAll = tb("", "Add a crossfade at every edit point on Main. Click the diamond on a join to turn one on or off; drag its edges to change its length.", "sp"); eXfN.type = "text"; eXfN.style.width = "28px";
+  eXfAll.append("Crossfade all ", eXfN, " fr", pmPair((d) => { eXfN.value = Math.max(1, Math.min(96, (+eXfN.value || 12) + d)); eXfN.onchange(); }, "1 frame shorter", "1 frame longer"));
   eXfN.addEventListener("click", (e) => e.stopPropagation()); eXfN.addEventListener("keydown", (e) => e.stopPropagation());
   // volume of the selected clip, in dB (0 = as recorded, +6 is about twice as loud, -6 about half)
   const eGainN = el("input"); eGainN.type = "text"; eGainN.inputMode = "decimal"; eGainN.value = "0.0"; eGainN.style.width = "44px";
@@ -661,16 +773,42 @@ function build(node) {
   eGainN.addEventListener("click", (e) => e.stopPropagation());
   eGainN.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { setGain(eGainN.value); eGainN.blur(); edView.focus(); } });   // back to the editor, so Ctrl+Z and Space work
   g.syncGain = () => { const b = g.E.blocks[g.selBlock]; if (document.activeElement !== eGainN) eGainN.value = (b?.gain || 0).toFixed(1); eGain.style.opacity = b ? "1" : ".45"; };
+  const eMuteClip = tb("Mute clip", "Latent output only: click a clip, then press this (or M). It's left out of what the model samples on; the audio output keeps it. Press again to bring it back.", "pk");
   tb1.append(eHome, ePlay, eStop, sep(), eIn, eOut, sep(), zOut, zIn, zFit, sep(), eSnap, sep(), eUndo, eRedo);
-  tb2.append(eBlade, eTrim, eRip, eSil, eSpace, sep(), eUnlock, sep(), eXfAll, sep(), eDup, sep(), eGain);
+  tb2.append(eBlade, eTrim, eRip, eSil, eMuteClip, eSpace, sep(), eUnlock, sep(), eXfAll, sep(), eDup, sep(), eGain);
+  const AUD_ONLY = [eBlade, eTrim, eRip, eSpace, eXfAll, eDup];
+  // --- audio output and latent output
+  const latTabs = el("div", "gas-tabs");
+  const tBoth = el("span", "gas-tab on", "Audio and latent output"), tAud = el("span", "gas-tab", "Audio output"), tLat = el("span", "gas-tab", "Latent output");
+  const bSepLat = el("span", "gas-tab act", "Separate audio and latent output"), bRemLat = el("span", "gas-tab act", "Remove latent separation");
+  tBoth.title = "One edit for both: what you hear is what's split and what the model samples on.";
+  bSepLat.title = "Give the latent its own copy of this edit, so you can take things out of what the model samples on (music, an off-screen voice) and keep them in the audio output.";
+  tAud.title = "What comes out of the audio output: connect it to your Save Video node. You can also use it as a reference.";
+  tLat.title = "What the model samples on. " + "Connect the audio output to your Save Video node. You can also use the audio output as a reference.";
+  bRemLat.title = "Delete the latent output's edits and go back to one edit for both.";
+  latTabs.append(tBoth, tAud, tLat, bSepLat, bRemLat);
+  const latNote = el("div", "gas-latnote", "Latent output: what the model samples on. Edits here don't change the audio output. Example: mute the music so the singing lines up tighter, or silence an off-screen voice. When you use this, connect the audio output to your Save Video node. You can also use the audio output as a reference.");
+  const sepBar = el("div", "gas-sepbar");
+  const sepModel = el("select"); for (const m of ["htdemucs", "htdemucs_ft", "htdemucs_6s", "hdemucs_mmi", "mdx"]) { const o = el("option", null, m); o.value = m; sepModel.append(o); }
+  sepModel.title = "htdemucs: good and quick. htdemucs_ft: a bit better, slower. htdemucs_6s: also splits out guitar and piano.";
+  const PARTS = [["vocals", "Vocals", 1], ["drums", "Drums", 1], ["bass", "Bass", 1], ["other", "Other", 1], ["guitar", "Guitar", 0], ["piano", "Piano", 0], ["instrumental", "Instrumental", 0]];
+  const partBox = {};
+  const sepGo = btn("Separate", "Split the picked track (click its name first) into the parts you ticked. They go under it as their own tracks. Built-in Demucs; the first time, the model downloads.", "pk t");
+  sepBar.append(el("span", "gas-gl", "Separate audio tracks"), el("span", null, "Model"), sepModel);
+  for (const [k, lab, on] of PARTS) { const l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !!on; partBox[k] = l; l.append(c, " " + lab); l._c = c; sepBar.append(l); }
+  sepBar.append(sepGo);
+  g.sepGo = sepGo; g.sepTip = sepGo.title;
+  const syncParts = () => { const six = sepModel.value === "htdemucs_6s"; partBox.guitar.style.display = partBox.piano.style.display = six ? "" : "none"; };
+  sepModel.onchange = syncParts; syncParts();
+  sepModel.addEventListener("keydown", (e) => e.stopPropagation());
   const ec = el("canvas", "ec"); ec.width = 800; ec.height = RH + 2 * LH;
   const eov = el("canvas", "ov"); eov.width = 800; eov.height = 32;
-  const eHelp = el("div", "gas-msg", "Unmuted tracks are what gets split · drag the ruler to scrub (Shift snaps to edits) · drag on a track = select there (Shift+drag on a clip) · clips: drag = move, Alt+drag = copy, edges = trim, Ctrl+drag = slip, top corners = fades");
+  const eHelp = el("div", "gas-msg", "Unmuted tracks are what gets split · drag the ruler to scrub (Shift snaps to edits) · drag on a track = select there (Shift+drag on a clip) · clips: drag = move, Alt+drag = copy, edges = trim, Ctrl+drag = slip, top corners = fades · Separate audio tracks splits the picked track into parts you can edit");
   eHelp.style.fontSize = "10px";
   const ecWrap = el("div"); ecWrap.style.position = "relative";
   const trPick = makePicker("", "Load audio onto this track. Type to search.", "From my computer…"); trPick.el.classList.add("inrow", "trk"); g.offs.push(trPick.dispose);
   ecWrap.append(ec, trPick.el);
-  const edLeft = el("div", "gas-edl"); edLeft.append(tb1, tb2, ecWrap, eov, eHelp);
+  const edLeft = el("div", "gas-edl"); edLeft.append(tb1, tb2, sepBar, ecWrap, eov, eHelp);
 
   const side = el("div", "gas-side"); side.style.display = "none";
   const sHd = el("div", "gas-hd"); const sT = el("span", null, "Voice changer"); sT.style.flex = "1"; const sX = el("span", "gas-ic", "×"); sHd.append(sT, sX);
@@ -686,10 +824,11 @@ function build(node) {
     if (i.tagName === "INPUT") { i.type = "number"; i.step = k === "chunk" ? 5 : k === "passes" ? 1 : 0.05; i.style.width = "56px"; } else i.style.width = "76px";
     i.onchange = () => setVc(node, { [k]: i.tagName === "INPUT" ? +i.value : i.value });
   }
+  const pmNum = (k, stp, lo, hi) => { const i = vcInputs[k]; i.type = "text"; i.inputMode = "decimal"; const w = el("span"); w.style.cssText = "display:flex;align-items:center;gap:4px;";
+    w.append(i, pmPair((d) => { const v = Math.max(lo, Math.min(hi, (+i.value || 0) + d * stp)); i.value = v; setVc(node, { [k]: v }); }, "Less", "More")); return w; };
   const advBox = el("div", "gas-col"); advBox.style.display = "none";
-  advBox.append(wRow("language", vcInputs.language), wRow("device", vcInputs.device), wRow("exaggeration", vcInputs.exaggeration), wRow("temperature", vcInputs.temperature),
-    wRow("cfg_weight", vcInputs.cfg_weight), wRow("passes", vcInputs.passes, "refinement_passes: more passes sound more like the target."),
-    wRow("chunk length", vcInputs.chunk, "max_chunk_duration in seconds (0 = no chunks)."), wRow("chunk method", vcInputs.chunk_method, "smart cuts near silence."));
+  advBox.append(wRow("device", vcInputs.device), wRow("passes", pmNum("passes", 1, 1, 10), "Refinement passes: more passes sound more like the target."),
+    wRow("chunk length", pmNum("chunk", 5, 0, 120), "Seconds per piece on long audio (0 = all at once)."), wRow("chunk method", vcInputs.chunk_method, "smart cuts at quiet spots; fixed cuts equal pieces."));
   const putSeg = el("div", "gas-seg"); putSeg.style.display = "flex"; const pNew = el("span", "on", "New track"), pRep = el("span", null, "Replace clip"); pNew.style.flex = pRep.style.flex = "1"; pNew.style.textAlign = pRep.style.textAlign = "center"; putSeg.append(pNew, pRep);
   putSeg.title = "What gets converted is the selected clip, else the track whose name is highlighted, else Main. New track: the new voice goes on its own track and the one it came from is muted, so you can compare. Replace clip: the new voice takes its place on that same clip or track.";
   const bConv = btn("Convert", "Run the ChatterBox voice changer.", "pk"); bConv.style.flex = "0 0 auto";
@@ -708,7 +847,7 @@ function build(node) {
   });
   side.append(sHd, lab("Converting"), sWhat, lab("Target voice (pick one, or drop a file here)"), tSel.el, tRow, adv, advBox, lab("Put result on"), putSeg, bConv, bar, cvSt);
   const edBody = el("div", "gas-edb"); edBody.append(edLeft, side);
-  edView.append(ehd, edBody);
+  edView.append(ehd, latTabs, latNote, edBody);
 
   // --- main timeline
   const tlPn = el("div", "gas-pn");
@@ -858,14 +997,37 @@ function build(node) {
   const pushUndo = () => { const s = stacks(); s.u.push(JSON.stringify(g.E)); if (s.u.length > 80) s.u.shift(); s.r = []; };
   const rerender = () => {
     if (!g.src) return;
+    if (missingBufs().length) {                  // a file was let go (Undo, Unconvert, reopening the editor): load it, then mix
+      if (!g.loading) { g.loading = true; loadBufs().finally(() => { g.loading = false; rerender(); }); }
+      return;
+    }
     const E = g.E, plain = segsPlain(E, g.src.duration);
     g.buf = trivial(E, g.src.duration) ? g.src : renderEdit(E, g.src, g.blockBufs, false);
-    g.mainBuf = plain ? g.src : (E.blocks.length || !audible(E, 0) ? renderEdit(E, g.src, g.blockBufs, true) : g.buf);
+    g.mainBuf = E.tracks[0]?.folder ? null                 // a separated Main isn't played or drawn: no need to mix it (saves a whole copy of the song)
+      : plain ? g.src : (E.blocks.length || !audible(E, 0) ? renderEdit(E, g.src, g.blockBufs, true) : g.buf);
+    freeBufs();
+    if (g.view !== "edit") { g.blockBufs.clear(); g.mainBuf = null; }   // outside the editor only the finished mix is kept
     g.ph = Math.min(g.ph, T()); g.v1 = Math.min(Math.max(g.v1, g.v0 + 0.3), Math.max(T(), 0.3)); g.v0 = Math.max(0, Math.min(g.v0, g.v1 - 0.3));
     g.dirty = true; paint(node);
   };
   g.rerender = rerender;
-  const edit = (fn) => { if (!g.src) return; stop(node); pushUndo(); const full = g.v1 - g.v0 >= T() - 1e-6; fn(g.E); mergeSegs(g.E); pruneTracks(g.E); if (g.selBlock >= g.E.blocks.length) g.selBlock = -1; if (full) { g.v0 = 0; g.v1 = T(); } rerender(); };
+  // Memory: the browser keeps only the audio files the edits use right now (both tabs). Anything else (old separations,
+  // old voice changes, files only Undo would need) is let go, and loaded again from disk if it's needed later.
+  const usedRels = () => new Set([g.E, g.LE, g.EA].flatMap(relsOf));
+  const freeBufs = () => { if (!g.blockBufs?.size) return; const u = usedRels(); for (const k of [...g.blockBufs.keys()]) if (!u.has(k)) g.blockBufs.delete(k); };
+  const missingBufs = () => [...usedRels()].filter((r) => !g.blockBufs.has(r));
+  const loadBufs = async () => {
+    for (const r of missingBufs()) { try { g.blockBufs.set(r, await decodeRel(r)); } catch { say("A clip's file is missing: " + base(r)); g.blockBufs.set(r, null); } }
+  };
+  g.loadBufs = loadBufs; g.freeBufs = freeBufs;
+  const dropLat = () => { g.LE = null; UNDO.delete(node.id + ":lat"); g.syncLat?.(); };
+  const guardAud = () => {                         // the audio output changes while the latent has its own edit: that edit goes
+    if (!g.LE || g.tab === "lat") return true;
+    if (!confirm("Editing the audio output will delete your latent output. Are you sure?")) return false;
+    dropLat(); say("The latent output was removed. Audio and latent use one edit again."); return true;
+  };
+  g.guardAud = guardAud;
+  const edit = (fn) => { if (!g.src) return; if (!guardAud()) return; stop(node); pushUndo(); const full = g.v1 - g.v0 >= T() - 1e-6; fn(g.E); mergeSegs(g.E); pruneTracks(g.E); if (g.selBlock >= g.E.blocks.length) g.selBlock = -1; if (full) { g.v0 = 0; g.v1 = T(); } rerender(); };
   const needSel = () => { if (!g.sel || g.sel[1] - g.sel[0] < 1e-6) { say("Drag across a track to select a stretch first (on a clip, hold Shift and drag)."); return null; } return g.sel; };
   const zoom = (f, at) => { const tot = T(), w = Math.max(0.3, Math.min(tot, (g.v1 - g.v0) * f)), c = at ?? (g.v0 + g.v1) / 2, r = (c - g.v0) / ((g.v1 - g.v0) || 1);
     g.v0 = Math.max(0, Math.min(tot - w, c - w * r)); g.v1 = g.v0 + w; paint(node); };
@@ -891,6 +1053,12 @@ function build(node) {
   eSil.onclick = () => {                           // on the track you're working in: the selected clip's track, else the picked track, else Main
     const s = needSel(); if (!s) return;
     const tr = g.selBlock >= 0 ? (g.E.blocks[g.selBlock]?.tr || 1) : g.activeTr > 0 && g.activeTr < g.E.tracks.length ? g.activeTr : 0;
+    const ft = g.E.tracks[tr];
+    if (ft?.folder) {                                // a separated track: silence all its parts
+      if (ft.kids) { say("Open the separated track first (click its arrow), then press Silence again."); return; }
+      const ks = kidsOf(g.E, tr); edit((E) => { for (const k of ks) opSilenceTrack(E, k, s[0], s[1]); });
+      say(`Silenced ${s[0].toFixed(2)}–${s[1].toFixed(2)}s on every part of ${ft.name}.`); return;
+    }
     if (tr === 0) { edit((E) => opSilence(E, s[0], s[1])); return; }
     const nm = g.E.tracks[tr].name; let n = 0;
     g.selBlock = -1;
@@ -904,7 +1072,7 @@ function build(node) {
   eUnlock.onclick = () => { const s = needSel(); if (!s) return; const lock = unlockedAll(s[0], s[1]); edit((E) => (lock ? removeUnlock(E, s[0], s[1]) : addUnlock(E, s[0], s[1]))); };
   eXfAll.onclick = () => edit((E) => E.segs.forEach((s, i) => { if (i > 0 && !s.xf) s.xf = E.xfDefault; }));
   eXfN.onchange = () => { g.E.xfDefault = Math.max(1, Math.round(+eXfN.value || 12)); g.dirty = true; };
-  const restore = (from, to) => { const u = from.pop(); if (!u) { say("Nothing to " + (from === stacks().u ? "undo." : "redo.")); return; } stop(node); to.push(JSON.stringify(g.E)); g.E = JSON.parse(u); g.sel = null; g.selBlock = -1; rerender(); };
+  const restore = (from, to) => { if (from.length && !guardAud()) return; const u = from.pop(); if (!u) { say("Nothing to " + (from === stacks().u ? "undo." : "redo.")); return; } stop(node); to.push(JSON.stringify(g.E)); g.E = JSON.parse(u); g.sel = null; g.selBlock = -1; rerender(); };
   eUndo.onclick = () => restore(stacks().u, stacks().r);
   eRedo.onclick = () => restore(stacks().r, stacks().u);
   const delBlock = () => { const i = g.selBlock; if (i < 0) return; g.selBlock = -1; edit((E) => E.blocks.splice(i, 1)); };
@@ -963,10 +1131,11 @@ function build(node) {
     trPick.set(g.files, ""); trPick.open();
   };
   const recBtn = { classList: { add: () => { g.recOn = true; paint(node); }, remove: () => { g.recOn = false; paint(node); } }, textContent: "" };
-  const recNewTrack = record(recBtn, msg, (f, n) => addBlock(f, n, { tr: "new" }), "● Record");   // the ● Record button under the tracks
+  const recNewTrack = record(recBtn, msg, (f, n) => addBlock(f, n, g.activeTr > 0 && !g.E.tracks[g.activeTr]?.folder && g.E.tracks[g.activeTr]?.parent == null ? { tr: g.activeTr } : { tr: "new" }), "● Record");   // the ● Record button under the tracks
   edView.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); });
   edView.addEventListener("drop", (e) => {          // drop a file on a track to put it there, where you let go
     e.preventDefault(); e.stopPropagation(); const f = e.dataTransfer?.files?.[0]; if (!f) return;
+    if (g.tab === "lat") { say("The latent output only takes things away. Add audio on the Audio output tab."); return; }
     const r = ec.getBoundingClientRect(), inside = e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left && e.clientX <= r.right;
     if (!inside) { addBlock(f); return; }
     const [x, y] = exy(e), lane = laneAt(y);
@@ -978,6 +1147,12 @@ function build(node) {
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
     const hit = (fn) => { e.preventDefault(); fn(); };
+    if (g.tab === "lat") {                        // nothing moves on the latent output
+      if (k === " ") hit(edPlay); else if (k === "m") hit(eMuteClip.onclick);
+      else if (c && k === "z" && e.shiftKey || c && k === "y") hit(eRedo.onclick); else if (c && k === "z") hit(eUndo.onclick);
+      else if (k === "i") hit(eIn.onclick); else if (k === "o") hit(eOut.onclick); else if (k === "f") hit(zFit.onclick); else if (k === "home") hit(eHome.onclick);
+      return;
+    }
     if (k === " ") hit(edPlay);
     else if (k === "delete" || k === "backspace") hit(() => (g.selBlock >= 0 && !g.sel ? delBlock() : !g.sel && g.activeTr > 0 ? g.delTrack(g.activeTr) : eRip.onclick()));
     else if (c && k === "z" && e.shiftKey || c && k === "y") hit(eRedo.onclick);
@@ -998,6 +1173,9 @@ function build(node) {
     const [x, y] = exy(e), t = TT(x), lane = laneAt(y), E = g.E;
     if (x < HW) {                                                  // track header: M, S, and "+ Add track" under the last track
       const hit = headerHit(x, y);
+      if (hit === "fold") { const i = lane; edit((F) => (F.tracks[i].kids ? foldOpen(F, i) : foldClose(F, i))); g.activeTr = i; g.selBlock = -1; paint(node); return; }
+      if (g.tab === "lat" && (hit === "rec" || hit === "add" || hit === "del")) return;
+      if (hit === "name" && lane >= 0 && lane < E.tracks.length && g.activeTr === lane) { renameTrack(lane); return; }
       if (hit === "M") edit((F) => { F.tracks[lane].mute = !F.tracks[lane].mute; });
       else if (hit === "S") edit((F) => { F.tracks[lane].solo = !F.tracks[lane].solo; });
       else if (hit === "rec") recNewTrack();
@@ -1006,7 +1184,16 @@ function build(node) {
       else if (lane >= 0 && lane < E.tracks.length) { g.activeTr = g.activeTr === lane ? -1 : lane; paint(node); }   // click a track's name to work in it
       return;
     }
+    if (g.tab !== "lat") { const u = (g.unconvHits || []).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h); if (u) { unconvert(u.i); return; } }
     if (lane < 0) { stop(node); g.drag = { kind: "scrub" }; scrub(e.shiftKey ? snapEd(t) : t); return; }
+    if (lane >= 0 && lane < E.tracks.length && E.tracks[lane].folder && undoHit(x, y, lane)) { unSeparate(lane); return; }
+    if (g.tab === "lat") {                                        // latent output: pick, select a stretch, pick a clip; nothing moves
+      if (lane >= E.tracks.length) return;
+      const i = lane === 0 ? -1 : E.blocks.findIndex((b) => b.tr === lane && t >= b.pos && t <= b.pos + b.len);
+      g.selBlock = i; g.activeTr = lane; g.sel = null;
+      g.drag = { kind: "sel", t0: snap(Math.max(0, Math.min(T(), t))), moved: false };
+      paint(node); return;
+    }
     if (lane === 0) {
       const top = RH;
       for (const j of joins(E)) {
@@ -1037,20 +1224,126 @@ function build(node) {
   });
   const delTrack = (lane) => {                       // remove an extra track and everything on it (Undo brings it back)
     if (!(lane > 0 && lane < g.E.tracks.length)) return;
+    if (g.E.tracks[lane].parent != null || g.E.tracks[lane].folder) { say("Parts stay with their separated track: mute a part to leave it out, or press Undo separation to go back to one track."); return; }
     const name = g.E.tracks[lane].name, n = g.E.blocks.filter((b) => b.tr === lane).length;
     edit((F) => { F.blocks = F.blocks.filter((b) => b.tr !== lane); for (const b of F.blocks) if (b.tr > lane) b.tr--; F.tracks.splice(lane, 1); });
     g.selBlock = -1; g.activeTr = -1; say(`Removed ${name}` + (n ? ` and its ${n} clip${n > 1 ? "s" : ""}` : "") + ". Undo brings it back.");
   };
   g.delTrack = delTrack;
-  const TIPS = { name: "Click to work in this track: Record and Razor use it. Click again to let go.", M: "Mute: silence this track (it isn't heard or split)", S: "Solo: hear only this track (and any other soloed ones)",
+  const renameTrack = (lane) => {
+    const t = g.E.tracks[lane]; const nm = prompt("Track name:", t.name || ""); if (nm == null) return;
+    const v = nm.trim().slice(0, 24); if (!v || v === t.name) return;
+    if (g.tab !== "lat" && g.LE) {                 // the latent's copy of this track gets the same name (renaming changes no sound)
+      g.E.tracks[lane].name = v; if (g.LE.tracks[lane] && !g.LE.tracks[lane].parent) g.LE.tracks[lane].name = v; g.dirty = true; paint(node); return;
+    }
+    g.E.tracks[lane].name = v; g.dirty = true; paint(node);
+  };
+  const undoHit = (x, y, lane) => { const t = g.E.tracks[lane], top = RH + lane * LH, y0 = top + (t.kids ? 4 : 28), x0 = ec.width - 220; return x >= x0 && x <= x0 + 205 && y >= y0 && y <= y0 + 30; };
+  const unSeparate = (i) => {
+    const nm = g.E.tracks[i].name;
+    edit((E) => { const t = E.tracks[i]; if (t.kids) delete t.kids; else trackRemove(E, kidsOf(E, i)); delete t.folder; delete t.open; delete t.sep; });
+    g.activeTr = i; g.selBlock = -1; say(`${nm} is back to one track.`);
+  };
+  const HELP = eHelp.textContent;
+  const toView = (v) => {
+    if (v === g.tab || !g.src) return;
+    stop(node);
+    if (v === "lat") { if (!g.LE) return; g.EA = g.E; g.E = g.LE; g.LE = null; }
+    else { g.LE = g.E; g.E = g.EA; g.EA = null; }
+    g.tab = v; g.sel = null; g.selBlock = -1; g.activeTr = -1; rerender(); g.syncLat();
+  };
+  g.toView = toView;
+  g.syncLat = () => {
+    const lat = g.tab === "lat", split = lat || !!g.LE;
+    tBoth.style.display = bSepLat.style.display = split ? "none" : "";
+    tAud.style.display = tLat.style.display = bRemLat.style.display = split ? "" : "none";
+    tAud.classList.toggle("on", !lat); tLat.classList.toggle("on", lat);
+    latNote.style.display = eMuteClip.style.display = lat ? "" : "none";
+    for (const b of AUD_ONLY) b.style.display = lat ? "none" : "";
+    bSide.style.display = lat ? "none" : "";
+    if (lat && g.sideOpen) openSide(false);
+    eHelp.textContent = lat ? "Latent output: tracks are locked in place · click a track's name to pick it (again to rename) · drag on a track to select a stretch, then Silence · click a clip, then Mute clip (M) · Separate audio tracks splits the picked track" : HELP;
+    fit(node);
+  };
+  tAud.onclick = () => toView("aud"); tLat.onclick = () => toView("lat");
+  bSepLat.onclick = () => {
+    if (!g.src) return;
+    g.LE = clone(g.E); UNDO.delete(node.id + ":lat"); toView("lat");
+    say("The latent output has its own copy now. Take out what the model shouldn't sample on; the audio output stays as it is.");
+  };
+  bRemLat.onclick = () => {
+    if (!confirm("Remove the latent separation? The latent output's edits will be deleted, and audio and latent use one edit again.")) return;
+    if (g.tab === "lat") { g.tab = "aud"; g.E = g.EA; g.EA = null; }
+    g.LE = null; UNDO.delete(node.id + ":lat"); g.sel = null; g.selBlock = -1; rerender(); g.syncLat(); say("Latent separation removed.");
+  };
+  eMuteClip.onclick = () => {
+    if (g.tab !== "lat") return;
+    const i = g.selBlock;
+    if (i < 0) { say("Click a clip first. On Main, drag a stretch and press Silence."); return; }
+    const was = !!g.E.blocks[i].mute;
+    edit((E) => { const b = E.blocks[i]; if (b.mute) delete b.mute; else b.mute = true; });
+    g.selBlock = i; say(was ? "Clip back in the latent output." : "Clip muted in the latent output. The audio output still has it."); paint(node);
+  };
+  const mainSpans = (E) => { const out = []; let p = 0; for (const sg of E.segs) { const l = segLen(sg); if (sg.sil == null && l > 1e-6) out.push({ pos: p, len: l }); p += l; } return out; };
+  const LABEL = Object.fromEntries(PARTS.map(([k, l]) => [k, l]));
+  sepGo.onclick = async () => {
+    if (g.separating) return;
+    const i = g.activeTr >= 0 && g.activeTr < g.E.tracks.length ? g.activeTr : g.selBlock >= 0 ? g.E.blocks[g.selBlock].tr : -1;
+    if (i < 0) { say("Click the name of the track to separate first (Main counts too)."); return; }
+    const t = g.E.tracks[i];
+    if (t.folder) { say(`${t.name} is already separated. Undo separation first to do it again.`); return; }
+    if (t.parent != null) { say(`${t.name} is already a part of a separated track.`); return; }
+    if (i > 0 && !g.E.blocks.some((b) => b.tr === i)) { say(`${t.name} is empty.`); return; }
+    const parts = PARTS.filter(([k]) => partBox[k]._c.checked && partBox[k].style.display !== "none").map(([k]) => k);
+    if (!parts.length) { say("Tick at least one part to make."); return; }
+    if (g.tab !== "lat" && g.LE && !guardAud()) return;         // the audio output changes: the latent's own edit goes
+    const tab = g.tab, model = sepModel.value;
+    const rels = i === 0 ? [g.srcRel] : [...new Set(g.E.blocks.filter((b) => b.tr === i).map((b) => b.rel))];
+    g.separating = true; sepGo.disabled = true; sepGo.textContent = "Separating…";
+    try {
+      const stems = {};
+      for (let n = 0; n < rels.length; n++) {
+        const of = rels.length > 1 ? ` (file ${n + 1} of ${rels.length})` : "";
+        say(`Separating ${t.name}${of} with ${model}… (the first time, Demucs downloads the model)`);
+        let r = await post("/separate", { rel: rels[n], model, parts });
+        if (!r.ok) throw new Error(r.error || "couldn't start");
+        for (;;) {
+          await new Promise((ok) => setTimeout(ok, 800));
+          const st = await (await api.fetchApi(ROUTE + "/separate_status")).json();
+          if (st.running) { say(`Separating ${t.name}${of}: ${st.label || "working"}… ${Math.round(st.seconds || 0)}s`); continue; }
+          if (st.error) throw new Error(st.error);
+          r = st.result; break;
+        }
+        const got = r?.parts || {};
+        for (const k of Object.keys(got)) if (!g.blockBufs.has(got[k])) g.blockBufs.set(got[k], await decodeRel(got[k]));
+        stems[rels[n]] = got;
+      }
+      const keys = PARTS.map(([k]) => k).filter((k) => rels.some((r) => stems[r]?.[k]));
+      if (!keys.length) throw new Error("no parts came back");
+      if (g.tab !== tab) { say("Separated, but you switched tabs, so nothing was added. Press Separate again (it's quick now)."); return; }
+      edit((E) => {
+        const T0 = E.tracks[i]; T0.folder = true; T0.open = true; T0.sep = { model, parts: keys, src: true, stems };
+        trackInsert(E, i + 1, keys.map((k) => ({ name: LABEL[k], parent: i, keep: true, part: k })));
+        followParts(E, g.srcRel, g.src.duration);
+      });
+      g.activeTr = i;
+      say(`${t.name} separated into ${keys.map((k) => LABEL[k]).join(", ")}. ` + (tab === "lat" ? "Mute the parts the model shouldn't sample on." :
+          "Each part is its own track now: cut, move, silence, turn down or voice-change it."));
+    } catch (e) { say("Couldn't separate: " + e.message); }
+    finally { g.separating = false; sepGo.disabled = false; sepGo.textContent = "Separate"; paint(node); }
+  };
+  const TIPS = { fold: "Open or close: show or hide the parts this track was separated into.", name: "Click to pick this track: Record, dropped files, the voice changer, Silence and Separate use it. Click its name again to rename it.", M: "Mute: silence this track (it isn't heard or split)", S: "Solo: hear only this track (and any other soloed ones)",
                  add: "Add a new empty track. Then click it to load audio, or drop a file on it.", rec: "Record from the microphone onto a new track, at the playhead. Click again to stop.", del: "Remove this track and everything on it (Undo brings it back)" };
   function headerHit(x, y) {
     const lane = laneAt(y), ly = y - RH - lane * LH, E = g.E;
     if (x >= HW || lane < 0) return null;
     if (lane === E.tracks.length) return x > 6 && x < HW - 6 ? (ly > 8 && ly < 40 ? "add" : ly > 46 && ly < 78 ? "rec" : null) : null;
     if (lane > E.tracks.length) return null;
-    if (ly > 44 && ly < 76 && x > 8 && x < 44) return "M";
-    if (ly > 44 && ly < 76 && x > 50 && x < 86) return "S";
+    const ind = E.tracks[lane]?.parent != null ? IND : 0;
+    if (E.tracks[lane]?.folder && ly < 40 && x < 30) return "fold";
+    if (ly > 44 && ly < 76 && x > 8 + ind && x < 44 + ind) return "M";
+    if (ly > 44 && ly < 76 && x > 50 + ind && x < 86 + ind) return "S";
+    if (g.tab === "lat" || E.tracks[lane]?.parent != null || E.tracks[lane]?.folder) { if (ly < 40) return "name"; return null; }
     if (lane > 0 && ly > 6 && ly < 34 && x > HW - 30) return "del";
     if (ly < 40) return "name";
     return null;
@@ -1124,15 +1417,19 @@ function build(node) {
   eov.addEventListener("pointerdown", (e) => { eov.setPointerCapture(e.pointerId); ovd = true; ovGo(e); });
   eov.addEventListener("pointermove", (e) => { if (ovd) ovGo(e); });
   eov.addEventListener("pointerup", () => { ovd = false; });
-  bEdit.onclick = () => { if (!g.src) { say("Load or record audio first."); return; } g.v0 = 0; g.v1 = T(); g.sel = null; setView(node, "edit"); edView.focus(); };
+  bEdit.onclick = async () => { if (!g.src) { say("Load or record audio first."); return; }
+    if (missingBufs().length) { say("Loading the clips…"); await loadBufs(); say(""); }
+    g.v0 = 0; g.v1 = T(); g.sel = null; setView(node, "edit"); g.syncLat(); rerender(); edView.focus(); };
   // --- saved edit sessions: Save edit / Load edit
   const post = async (route, body) => (await api.fetchApi(ROUTE + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   const stem = (rel) => base(rel).replace(/\.[^.]+$/, "");
   const sessData = (auto) => {
-    const E = g.E, st = settings(node), v = { ...vcState(node) }; delete v.source; delete v.converted; v.use = "original";
+    const E = g.tab === "lat" ? g.EA : g.E, Lt = g.tab === "lat" ? g.E : g.LE, st = settings(node), v = { ...vcState(node) }; delete v.source; delete v.converted; v.use = "original";
+    const packB = (bs) => bs.map(({ rel: r, pos, off, len, fin, fout, dur, tr, gain, mute }) => ({ rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}), ...(mute ? { mute } : {}) }));
     return { audio_file: baseRel(node), auto: !!auto, settings: { clip_seconds: st.clip_seconds, overlap_frames: st.overlap_frames, split_name: st.split_name }, vc: v,
       edit: { dur: g.src.duration, segs: clone(E.segs), tracks: clone(E.tracks), unlocks: clone(E.unlocks), xfDefault: E.xfDefault,
-              blocks: E.blocks.map(({ rel: r, pos, off, len, fin, fout, dur, tr, gain }) => ({ rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}) })) } };
+              blocks: packB(E.blocks),
+              latent: Lt ? { segs: clone(Lt.segs), tracks: clone(Lt.tracks), unlocks: clone(Lt.unlocks), xfDefault: Lt.xfDefault, blocks: packB(Lt.blocks) } : null } };
   };
   const closeSess = () => { sess.style.display = "none"; sess.innerHTML = ""; fit(node); };
   const openSess = (host, after) => { sess.innerHTML = ""; after.after(sess); sess.style.display = "flex"; };
@@ -1166,7 +1463,7 @@ function build(node) {
     set("audio_file", rel);
     if (d.settings) { set("clip_seconds", d.settings.clip_seconds); set("overlap_frames", d.settings.overlap_frames); set("split_name", d.settings.split_name); }
     if (d.vc) setVc(node, { ...d.vc, use: "original" });
-    setEditState(node, { v: 2, base: rel, dur: e.dur, segs: e.segs || [], tracks: e.tracks || [], blocks: (e.blocks || []).filter((b) => !missing.includes(b.rel)), unlocks: e.unlocks || [], xfDefault: e.xfDefault || 12, rendered: "" });
+    setEditState(node, { v: 2, base: rel, dur: e.dur, segs: e.segs || [], tracks: e.tracks || [], blocks: (e.blocks || []).filter((b) => !missing.includes(b.rel)), unlocks: e.unlocks || [], xfDefault: e.xfDefault || 12, rendered: "", ...(e.latent ? { latent: { ...e.latent, rendered: "" } } : {}) });
     g.pending = null; g.sel = null; g.selBlock = -1; g.activeTr = -1; g.split = false; bAuto.style.display = "none";
     say(`Loading "${r.name}"…`);
     await reload(node, true);
@@ -1214,14 +1511,15 @@ function build(node) {
       bAuto.style.display = ""; bAuto.onclick = () => applySession(r); fit(node);
     } catch { }
   };
-  bDone.onclick = async () => { stop(node); bDone.disabled = true; await commitEdit(node); g.autoSave(); bDone.disabled = false; g.split = false; openSide(false); closeSess(); setView(node, "main"); };
+  bDone.onclick = async () => { stop(node); bDone.disabled = true; await commitEdit(node); if (g.tab === "lat") toView("aud"); g.autoSave(); bDone.disabled = false; g.split = false; openSide(false); closeSess(); setView(node, "main");
+    g.blockBufs.clear(); g.mainBuf = null; g.capsFor = null; };     // the main screen only needs the finished mix: the clips load again when Edit is opened
 
   // --- voice changer sidebar
   const openSide = (on) => {
     if (on === g.sideOpen) return;
     g.sideOpen = on; side.style.display = on ? "flex" : "none"; bSide.classList.toggle("on", on);
     node.setSize([Math.max(minW(node), node.size[0] + (on ? SIDE_W : -SIDE_W)), node.size[1]]);
-    if (on) { g.refreshFiles(); api.fetchApi(ROUTE + "/vc_available").then((r) => r.json()).then((r) => { if (!r.ok) cvSt.textContent = "TTS Audio Suite isn't installed, so the voice changer can't run."; }).catch(() => { }); }
+    if (on) { g.refreshFiles(); api.fetchApi(ROUTE + "/vc_available").then((r) => r.json()).then((r) => { if (!r.ok) cvSt.textContent = "The voice changer can't run: " + (r.error || "a library is missing") + ". Restart ComfyUI after installing this node's requirements."; }).catch(() => { }); }
     paint(node); fit(node);
   };
   bSide.onclick = () => openSide(!g.sideOpen); sX.onclick = () => openSide(false);
@@ -1240,6 +1538,29 @@ function build(node) {
       return r;
     }
   };
+  // Unconvert: a clip made by "Replace" goes back to what was there before it
+  const unconvert = (i) => {
+    const b0 = g.E.blocks[i]; if (!b0?.unconv) return;
+    let ok = true;
+    edit((F) => {
+      const b = F.blocks[i], u = b.unconv;
+      if (u.rel) { Object.assign(b, { rel: u.rel, off: u.off, len: u.len, dur: u.dur, fin: u.fin, fout: u.fout }); delete b.unconv; return; }
+      if (u.pieces) { const d = b.pos - u.pos0; F.blocks.splice(i, 1); for (const k of u.pieces) F.blocks.push({ ...k, pos: k.pos + d, tr: b.tr }); return; }
+      if (u.main) {                                     // the stretch of Main that became silence gets its sound back
+        let p = 0, at = -1;
+        for (let j = 0; j < F.segs.length; j++) { const sg = F.segs[j]; if (sg.sil != null && Math.abs(p - u.main.at) < 1e-3 && Math.abs(sg.sil - u.main.len) < 1e-3) { at = j; break; } p += segLen(sg); }
+        if (at < 0) { ok = false; return; }
+        F.segs.splice(at, 1, ...clone(u.main.segs));
+        const tr = b.tr; F.blocks.splice(i, 1);
+        if (tr > 0 && !F.blocks.some((k) => k.tr === tr) && !F.tracks[tr].folder && F.tracks[tr].parent == null) {      // the voice's own track goes too, if it's empty now
+          F.blocks = F.blocks; for (const k of F.blocks) if (k.tr > tr) k.tr--; for (const t of F.tracks) if (t.parent != null && t.parent > tr) t.parent--; F.tracks.splice(tr, 1);
+        }
+      }
+    });
+    if (!ok) { const s = stacks(); s.u.pop(); say("Main has changed in that stretch since, so it can't be put back by itself. Use Undo instead."); return; }
+    g.selBlock = -1; say("Unconverted: the original sound is back."); paint(node);
+  };
+  g.unconvert = unconvert;
   bConv.onclick = async () => {
     if (g.converting) {                            // Stop
       if (g.convStop) return;
@@ -1260,7 +1581,9 @@ function build(node) {
     const whole = !sb && !hasSel;
     let piece;
     if (sb) piece = sliceBuf(bb, sb.off, sb.off + sb.len);
-    else if (trk) { const E2 = clone(E); E2.tracks.forEach((t, i) => { t.mute = i !== trk; delete t.solo; }); piece = sliceBuf(renderEdit(E2, g.src, g.blockBufs), range[0], range[1]); }   // that track by itself
+    // a part needs its separated track unmuted to be heard
+    else if (trk) { const E2 = clone(E), par = E.tracks[trk].parent; E2.tracks.forEach((t, i) => { t.mute = i !== trk && i !== par; delete t.solo; }); piece = sliceBuf(renderEdit(E2, g.src, g.blockBufs), range[0], range[1]); }   // that track by itself
+    else if (!g.mainBuf) { cvSt.textContent = "Main is separated: pick one of its parts (click its name) to convert."; return; }
     else piece = sliceBuf(g.mainBuf, range[0], range[1]);
     if (!piece || piece.duration < 0.05) { cvSt.textContent = "There's no sound there to convert."; return; }
     const pos = sb ? sb.pos : range[0], from = sb ? E.tracks[sb.tr || 1].name : trk ? E.tracks[trk].name : "Main";
@@ -1275,10 +1598,14 @@ function build(node) {
         const cb = await decodeRel(r.converted); g.blockBufs.set(r.converted, cb);
         const len = Math.min(cb.duration, piece.duration), rep = g.vcPut === "replace";
         edit((F) => {
-          if (rep && sb) Object.assign(sb, { rel: r.converted, off: 0, len, dur: cb.duration, fin: Math.min(sb.fin || 0, len / 2), fout: Math.min(sb.fout || 0, len / 2) });
+          if (rep && sb) Object.assign(sb, { unconv: sb.unconv || { rel: sb.rel, off: sb.off, len: sb.len, dur: sb.dur, fin: sb.fin || 0, fout: sb.fout || 0 }, rel: r.converted, off: 0, len, dur: cb.duration, fin: Math.min(sb.fin || 0, len / 2), fout: Math.min(sb.fout || 0, len / 2) });
           else if (rep && trk) {                             // replace on that same track: its old sound in the stretch goes, the new voice takes its place
+            const was = F.blocks.filter((k) => k.tr === trk && k.pos < range[1] && k.pos + k.len > range[0]).map((k) => {   // what Unconvert puts back
+              const a = Math.max(k.pos, range[0]), e = Math.min(k.pos + k.len, range[1]);
+              return { ...clone(k), pos: a, off: k.off + (a - k.pos), len: e - a, fin: a > k.pos ? 0 : k.fin || 0, fout: e < k.pos + k.len ? 0 : k.fout || 0 };
+            });
             opSilenceTrack(F, trk, range[0], range[1]);
-            F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: trk });
+            F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: trk, unconv: { pos0: pos, pieces: was } });
           } else if (trk) {                                  // new track: the track it came from is muted (only when all of it was converted)
             F.tracks.push({ name: trackName(from.slice(0, 9) + " VC") });
             F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: F.tracks.length - 1 });
@@ -1287,7 +1614,11 @@ function build(node) {
             F.tracks.push({ name: trackName(from.slice(0, 9) + " VC") });
             F.blocks.push({ rel: r.converted, pos, off: 0, len, fin: 0, fout: 0, dur: cb.duration, tr: F.tracks.length - 1 });
             if (sb) F.tracks[sb.tr || 1].mute = true;
-            else if (rep) opSilence(F, range[0], range[1]);
+            else if (rep) {                                    // Main: remember the pieces that become silence, for Unconvert
+              const F2 = clone(F), i0 = splitAt(F2, range[0]), i1 = splitAt(F2, range[1]);
+              F.blocks[F.blocks.length - 1].unconv = { main: { at: range[0], len: range[1] - range[0], segs: F2.segs.slice(i0, i1) } };
+              opSilence(F, range[0], range[1]);
+            }
             else if (whole) F.tracks[0].mute = true;
           }
         });
@@ -1341,14 +1672,25 @@ function setView(node, v) {
 async function commitEdit(node) {
   const g = node._gas, rel = baseRel(node);
   if (!g.src || !rel) { setEditState(node, {}); return; }
-  const E = g.E, st = { v: 2, base: rel, dur: g.src.duration, segs: E.segs, tracks: E.tracks,
-                        blocks: E.blocks.map(({ rel: r, pos, off, len, fin, fout, dur, tr, gain }) => ({ rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}) })),
+  await g.loadBufs?.();                             // the mix needs every clip's file: load any that were let go
+  const E = g.tab === "lat" ? g.EA : g.E, Lt = g.tab === "lat" ? g.E : g.LE;
+  const pack = (b) => { const { rel: r, pos, off, len, fin, fout, dur, tr, gain, mute, sine, unconv } = b; return { rel: r, pos, off, len, fin, fout, dur, tr, ...(gain ? { gain } : {}), ...(mute ? { mute } : {}), ...(sine ? { sine } : {}), ...(unconv ? { unconv } : {}) }; };
+  const st = { v: 2, base: rel, dur: g.src.duration, segs: E.segs, tracks: E.tracks,
+                        blocks: E.blocks.map(pack),
                         unlocks: E.unlocks, xfDefault: E.xfDefault, rendered: "" };
+  if (Lt) {                                          // "Separate audio and latent output": the latent gets its own mix
+    st.latent = { segs: Lt.segs, tracks: Lt.tracks, blocks: Lt.blocks.map(pack), unlocks: Lt.unlocks, xfDefault: Lt.xfDefault, rendered: "" };
+    try {
+      g.say("Saving the latent output…");
+      const name = `${base(rel).replace(/\.[^.]+$/, "")}_latent_${hash(JSON.stringify([st.latent.segs, st.latent.blocks, st.latent.tracks, rel]))}.wav`;
+      st.latent.rendered = await upload(toWav(renderEdit(Lt, g.src, g.blockBufs, false)), name, "geiru_audio/edited");
+    } catch (e) { g.say("Couldn't save the latent output: " + e.message); return; }
+  }
   if (!trivial(E, g.src.duration)) {
     try {
       g.say("Saving the edited audio…");
       const name = `${base(rel).replace(/\.[^.]+$/, "")}_${hash(JSON.stringify([st.segs, st.blocks, st.tracks, rel]))}.wav`;
-      st.rendered = await upload(toWav(g.buf), name, "geiru_audio/edited");
+      st.rendered = await upload(toWav(renderEdit(E, g.src, g.blockBufs, false)), name, "geiru_audio/edited");
       g.say(`Edits kept · ${g.buf.duration.toFixed(2)}s.`);
     } catch (e) { g.say("Couldn't save the edited audio: " + e.message); return; }
   }
@@ -1361,7 +1703,15 @@ function syncInputs(node) {
   const set = (i, v) => { if (document.activeElement !== i) i.value = v; };
   set(g.inSec, secTxt(clipFrames(s.clip_seconds))); set(g.inOv, s.overlap_frames); set(g.inN, s.number_of_clips); set(g.inName, s.split_name);
   set(g.inVae, W(node, "audio_vae")?.value ?? "none"); set(g.eXfN, g.E.xfDefault);
-  g.secLabel.textContent = clipFrames(s.clip_seconds) + "f";
+  const linked = (nm) => node.inputs?.some((i) => i.name === nm && i.link != null);
+  const fIn = linked("clip_frames"), oIn = linked("context_overlap");
+  g.inSec.disabled = fIn; g.inSec.style.opacity = fIn ? ".55" : ""; g.inOv.disabled = oIn; g.inOv.style.opacity = oIn ? ".55" : "";
+  g.inSec.title = fIn ? "Set by the clip_frames input. The wired number arrives when you press Run, so this shows the last run's value." : "";
+  g.inOv.title = oIn ? "Set by the context_overlap input. The wired number arrives when you press Run, so this shows the last run's value." : "";
+  const fr = clipFrames(s.clip_seconds), m3 = fr % 3 === 0;          // multiples of 3 (192, 243, 294...) show green
+  g.secLabel.textContent = fr + "f" + (fIn ? " · from input" : "");
+  g.secLabel.style.color = m3 ? "#5DCAA5" : "#999"; g.inSec.style.color = m3 ? "#5DCAA5" : "";
+  g.secLabel.title = m3 ? fr + " frames: a multiple of 3, a good length." : "";
   g.nLabel.textContent = g.clips.length ? String(g.clips.length) : "–";
   const v = vcState(node);
   for (const [k, i] of Object.entries(g.vcInputs)) set(i, v[k]);
@@ -1435,15 +1785,19 @@ function paintFiles(node) {
 }
 async function reload(node, force) {
   const g = node._gas, rel = baseRel(node);
-  if (!rel) { g.src = null; g.srcRel = null; g.buf = null; g.mainBuf = null; g.E = freshEdit(1); }
+  if (!rel) { g.src = null; g.srcRel = null; g.buf = null; g.mainBuf = null; g.E = freshEdit(1); g.LE = null; g.tab = "aud"; g.syncLat?.(); }
   else if (force || rel !== g.srcRel) {
     try {
       g.src = await decodeRel(rel); g.srcRel = rel;
       const es = editState(node);
       if (es.base === rel && Array.isArray(es.segs) && es.segs.length && Math.abs((es.dur || 0) - g.src.duration) < 0.5) {
         g.E = normalize({ segs: clone(es.segs), blocks: clone(es.blocks || []), tracks: clone(es.tracks || []), unlocks: clone(es.unlocks || []), xfDefault: es.xfDefault || 12 });
-        for (const b of g.E.blocks) if (!g.blockBufs.has(b.rel)) { try { g.blockBufs.set(b.rel, await decodeRel(b.rel)); } catch { g.say("A clip's file is missing: " + base(b.rel)); } }
-      } else { g.E = freshEdit(g.src.duration, es.xfDefault || 12); if (es.base && es.base !== rel) setEditState(node, {}); }
+        const lt = es.latent && Array.isArray(es.latent.segs) ? es.latent : null;
+        g.LE = lt ? normalize({ segs: clone(lt.segs), blocks: clone(lt.blocks || []), tracks: clone(lt.tracks || []), unlocks: clone(lt.unlocks || []), xfDefault: lt.xfDefault || 12 }) : null;
+        const rels = [...g.E.blocks, ...(g.LE ? g.LE.blocks : []), ...(g.LE ? g.LE.tracks.flatMap((t) => (t.kids || []).flatMap((k) => k.blocks)) : [])].map((b) => b.rel);
+        for (const r of new Set(rels)) if (!g.blockBufs.has(r)) { try { g.blockBufs.set(r, await decodeRel(r)); } catch { g.say("A clip's file is missing: " + base(r)); } }
+      } else { g.E = freshEdit(g.src.duration, es.xfDefault || 12); g.LE = null; if (es.base && es.base !== rel) setEditState(node, {}); }
+      g.tab = "aud"; g.EA = null; g.syncLat?.();
       g.rerender(); g.dirty = false; g.retry = 0;
     } catch (e) {
       g.src = null; g.srcRel = null; g.buf = null; g.mainBuf = null; g.say(e.message);
@@ -1487,7 +1841,8 @@ function caps(g) {
   return out;
 }
 function paint(node) {
-  { const c = node._gas?.trChunk; if (c && document.activeElement !== c) c.checked = !!vcState(node).whisper_chunk; }   // follows a loaded workflow or saved edit
+  { const c = node._gas?.trChunk; if (c && document.activeElement !== c) c.checked = !!vcState(node).whisper_chunk; }
+  { const c = node._gas?.trVoc; if (c && document.activeElement !== c) c.checked = !!vcState(node).whisper_vocals; }   // follows a loaded workflow or saved edit
   const g = node._gas; if (!g) return;
   const s = settings(node), dur = g.buf ? g.buf.duration : 0;
   const lay = layoutClips(dur, s); g.clips = lay.clips; g.L = lay.L;
@@ -1547,7 +1902,14 @@ function paint(node) {
 function drawEditor(node) {
   fitCanvas(node._gas.ec); fitCanvas(node._gas.eov);
   const g = node._gas, E = g.E, ec = g.ec, c = ec.getContext("2d"), tot = totalLen(E), X = g.X;
-  const lanes = E.tracks.length + 1, Hh = RH + lanes * LH;         // one extra lane at the bottom holds "+ Add track"
+  if (g.sepGo && !g.separating) {                // nothing left to separate: the button greys out
+    const pk = g.activeTr >= 0 ? E.tracks[g.activeTr] : g.selBlock >= 0 ? E.tracks[E.blocks[g.selBlock]?.tr] : null;
+    const done = !!pk && (pk.folder || pk.parent != null), ok = canSeparate(E) && !done;   // the picked track is already separated (or is a part)
+    g.sepGo.disabled = !ok;
+    g.sepGo.title = ok ? g.sepTip : done ? "This track is already separated. Pick another track, or Undo separation to do it again."
+      : "Nothing left to separate: every track with sound is already separated. Undo separation on one to do it again.";
+  }
+  const lat = g.tab === "lat", lanes = E.tracks.length + (lat ? 0 : 1), Hh = RH + lanes * LH;   // one extra lane at the bottom holds "+ Add track" (not on the latent output)
   ec.style.height = Hh / 2 + "px";                             // a fixed height, so widening the node never stretches the tracks
   if (ec.height !== Hh) { ec.height = Hh; fit(node); }          // height:auto keeps the canvas in proportion, so nothing stretches
   const Wd = ec.width;
@@ -1569,6 +1931,7 @@ function drawEditor(node) {
     c.fillStyle = j.xf ? "#D4537E" : "#2b2b2b"; c.strokeStyle = "#D4537E"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, RH + 3); c.lineTo(x + 9, RH + 12); c.lineTo(x, RH + 21); c.lineTo(x - 9, RH + 12); c.closePath(); c.fill(); c.stroke();
   }
   // clips on the extra tracks
+  g.unconvHits = [];
   E.blocks.forEach((b, i) => {
     if (!vis(b.pos, b.pos + b.len)) return;
     const tr = b.tr || 1, top = RH + tr * LH + 3, h = LH - 7, x0 = X(b.pos), x1 = X(b.pos + b.len), selB = i === g.selBlock, on = audible(E, tr), vc = /\/converted\//.test(b.rel);
@@ -1581,12 +1944,34 @@ function drawEditor(node) {
     c.fillStyle = "#fff"; c.beginPath(); c.arc(X(b.pos + (b.fin || 0)), top + 4, 5, 0, 7); c.arc(X(b.pos + b.len - (b.fout || 0)), top + 4, 5, 0, 7); c.fill();
     if (b.gain) { const t = (b.gain > 0 ? "+" : "") + b.gain.toFixed(1) + " dB"; c.font = "bold 15px sans-serif"; const tw = c.measureText(t).width;
       if (x1 - x0 > tw + 40) { c.fillStyle = "rgba(0,0,0,.6)"; c.fillRect(x0 + 20, top + h - 22, tw + 10, 19); c.fillStyle = b.gain > 0 ? "#FAC775" : "#9FE1CB"; c.fillText(t, x0 + 25, top + h - 7); } }
+    if (b.unconv && !lat) {                        // made by "Replace": a button on the clip puts the original back
+      const t = "↺ Unconvert"; c.font = "bold 15px sans-serif"; const bw = c.measureText(t).width + 16, bx = Math.min(x1, Wd) - bw - 10, by = top + 10;
+      if (bx > Math.max(x0, HW) + 4) { c.globalAlpha = 1; c.fillStyle = "#3C3489"; c.strokeStyle = "#AFA9EC"; c.lineWidth = 1.5; rr(bx, by, bw, 24, 4); c.fill(); c.stroke();
+        c.fillStyle = "#EEEDFE"; c.fillText(t, bx + 8, by + 17); g.unconvHits.push({ i, x: bx, y: by, w: bw, h: 24 }); c.globalAlpha = on ? 1 : 0.45; }
+    }
+    if (b.mute) { c.globalAlpha = 1; c.fillStyle = "rgba(20,20,20,.72)"; c.fillRect(x0, top, x1 - x0, h); c.strokeStyle = "#ED93B1"; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(x0, top + h); c.lineTo(x1, top); c.stroke(); c.fillStyle = "#F4C0D1"; c.font = "15px sans-serif"; c.fillText("muted", x0 + 6, top + 18); }
     c.globalAlpha = 1;
   });
   g.syncGain?.();
-  { const top = RH + E.tracks.length * LH; c.fillStyle = "#555"; c.font = "18px sans-serif"; c.fillText("click to load audio onto a new track, or drop a file here", HW + 12, top + 50); }
+  if (!lat) { const top = RH + E.tracks.length * LH; c.fillStyle = "#555"; c.font = "18px sans-serif"; c.fillText("click to load audio onto a new track, or drop a file here", HW + 12, top + 50); }
   if (g.recOn) { const top = RH + E.tracks.length * LH; c.fillStyle = "rgba(121,31,31,.35)"; c.fillRect(HW, top, Wd - HW, LH - 1); }
-  E.tracks.forEach((t, i) => { if (i > 0 && !E.blocks.some((b) => b.tr === i)) { c.fillStyle = "#6a6a6a"; c.font = "18px sans-serif"; c.fillText("empty: click to load audio, or drop a file here", HW + 12, RH + i * LH + 50); } });
+  E.tracks.forEach((t, i) => { if (!lat && i > 0 && !t.folder && !E.blocks.some((b) => b.tr === i)) { c.fillStyle = "#6a6a6a"; c.font = "18px sans-serif"; c.fillText("empty: click to load audio, or drop a file here", HW + 12, RH + i * LH + 50); } });
+  E.tracks.forEach((t, i) => {
+    if (!t.folder) return;
+    const top = RH + i * LH, ps = partsOf(E, i), on = ps.filter((k) => !k.mute);
+    if (!t.kids) {
+      c.fillStyle = "rgba(28,28,28,.72)"; c.fillRect(HW, top, Wd - HW, LH - 1);
+      c.strokeStyle = "rgba(237,147,177,.35)"; c.lineWidth = 2; for (let x = HW - LH; x < Wd; x += 18) { c.beginPath(); c.moveTo(x, top + LH - 1); c.lineTo(x + LH, top); c.stroke(); }
+      const tx = `Separated into ${ps.length} track${ps.length === 1 ? "" : "s"} below. This track isn't played.`;
+      c.font = "18px sans-serif"; c.fillStyle = "#1c1c1c"; c.fillRect(HW + 10, top + 28, c.measureText(tx).width + 16, 30); c.fillStyle = "#F4C0D1"; c.fillText(tx, HW + 18, top + 50);
+    } else {
+      const tx = `${ps.length} parts · ${ps.length - on.length} muted` + (on.length ? ` (plays ${on.map((k) => k.name).join(", ")})` : " (nothing plays)");
+      c.font = "16px sans-serif"; c.fillStyle = "#1c1c1c"; c.fillRect(HW + 10, top + 4, c.measureText(tx).width + 14, 24); c.fillStyle = "#F4C0D1"; c.fillText(tx, HW + 16, top + 22);
+    }
+    const y = top + (t.kids ? 4 : 28); c.fillStyle = "#3a1f2c"; c.strokeStyle = "#ED93B1"; c.lineWidth = 1.5; rr(Wd - 220, y, 205, 30, 5); c.fill(); c.stroke();
+    c.fillStyle = "#F4C0D1"; c.font = "17px sans-serif"; c.fillText("↶ Undo separation", Wd - 205, y + 21);
+  });
   // unlocked stretches, selection, ruler, playhead: across every track
   for (const [a, b] of E.unlocks) if (vis(a, b)) { c.fillStyle = "rgba(212,83,126,.25)"; c.fillRect(X(a), RH, X(b) - X(a), Hh - RH); c.fillStyle = "#D4537E"; c.fillRect(X(a), RH, 1.5, Hh - RH); c.fillRect(X(b) - 1.5, RH, 1.5, Hh - RH);
     c.fillStyle = "#F4C0D1"; c.font = "16px sans-serif"; c.fillText("unlocked", X(a) + 5, Hh - 6); }
@@ -1602,12 +1987,15 @@ function drawEditor(node) {
     const top = RH + i * LH, on = audible(E, i);
     if (i === g.activeTr) { c.fillStyle = "#4b1528"; c.fillRect(0, top, HW - 1, LH - 1); c.fillStyle = "#D4537E"; c.fillRect(0, top, 4, LH - 1); }
     c.fillStyle = "#333"; c.fillRect(0, top + LH - 1, HW, 1);
-    c.fillStyle = on ? "#ddd" : "#777"; c.font = "18px sans-serif"; c.fillText(String(t.name || "Track").slice(0, 11), 8, top + 26);
+    const ind = t.parent != null ? IND : 0;
+    if (ind) { c.fillStyle = "#555"; c.fillRect(12, top, 2, LH - 1); }
+    const shown = (t.folder ? (t.kids ? "▸ " : "▾ ") : ind ? "↳ " : "") + String(t.name || "Track");
+    c.fillStyle = on || t.folder ? "#ddd" : "#777"; c.font = "18px sans-serif"; c.fillText(shown.slice(0, ind ? 9 : 11), 8 + ind, top + 26);
     const box = (x, lab, lit, col) => { c.fillStyle = lit ? col : "#2a2a2a"; c.strokeStyle = lit ? "#fff" : "#555"; c.lineWidth = 1.5; rr(x, top + 46, 34, 28, 4); c.fill(); c.stroke(); c.fillStyle = lit ? "#fff" : "#aaa"; c.font = "17px sans-serif"; c.fillText(lab, x + 10, top + 66); };
-    box(9, "M", !!t.mute, "#854F0B"); box(51, "S", !!t.solo, "#0F6E56");
-    if (i > 0) { c.fillStyle = "#999"; c.font = "20px sans-serif"; c.fillText("×", HW - 24, top + 26); }
+    box(9 + ind, "M", !!t.mute, "#854F0B"); box(51 + ind, "S", !!t.solo, "#0F6E56");
+    if (i > 0 && !lat && !t.folder && t.parent == null) { c.fillStyle = "#999"; c.font = "20px sans-serif"; c.fillText("×", HW - 24, top + 26); }
   });
-  { const top = RH + E.tracks.length * LH;                     // the "+ Add track" button
+  if (!lat) { const top = RH + E.tracks.length * LH;                     // the "+ Add track" button
     c.fillStyle = "#333"; c.fillRect(0, top + LH - 1, HW, 1);
     c.fillStyle = "#24424a"; c.strokeStyle = "#5DCAA5"; c.lineWidth = 1.5; rr(8, top + 8, HW - 16, 32, 5); c.fill(); c.stroke();
     c.fillStyle = "#E1F5EE"; c.font = "16px sans-serif"; c.fillText("+ Add track", 14, top + 30);
@@ -1659,12 +2047,14 @@ app.registerExtension({
   name: "geiru.audio_splitter",
   async beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData.name !== NODE) return;
+    const optLabels = (n) => { for (const k of ["shot_number", "latent", "clip_frames", "context_overlap"]) { const i = n.inputs?.find((x) => x.name === k); if (i) i.label = k + " (optional)"; } };
     const onCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const r = onCreated?.apply(this, arguments);
       this.color = TITLE_PINK; this.bgcolor = BODY_PINK;
       for (const n of HIDDEN) hideWidget(W(this, n));
-      const inp = this.inputs?.find((i) => i.name === "shot_number"); if (inp) inp.label = "shot_number (optional)"; const li = this.inputs?.find((i) => i.name === "latent"); if (li) li.label = "latent (optional)";
+      dropHiddenSockets(this);
+      optLabels(this);
       build(this); this._gas.syncBypass();
       setView(this, "main");
       this.setSize?.([MIN_W, 420]);
@@ -1675,7 +2065,8 @@ app.registerExtension({
     nodeType.prototype.onConfigure = function () {
       const r = onConfigure?.apply(this, arguments);
       for (const n of HIDDEN) hideWidget(W(this, n));
-      const inp = this.inputs?.find((i) => i.name === "shot_number"); if (inp) inp.label = "shot_number (optional)"; const li = this.inputs?.find((i) => i.name === "latent"); if (li) li.label = "latent (optional)";
+      dropHiddenSockets(this);
+      optLabels(this);
       const nc = W(this, "number_of_clips"); if (nc) nc.value = 0;      // no clips box any more: always as many as the file fills
       this._gas?.syncBypass();
       if (this._gas) { if (vcState(this).use !== "original") setVc(this, { use: "original" }); setView(this, "main"); reload(this, true); }
@@ -1702,7 +2093,15 @@ app.registerExtension({
     const onExecuted = nodeType.prototype.onExecuted;
     nodeType.prototype.onExecuted = function (message) {
       const r = onExecuted?.apply(this, arguments);
-      const s = message?.geiru_shot?.[0];
+      const s = message?.geiru_shot?.[0], wd = message?.geiru_wired?.[0];
+      if (wd && this._gas) {                        // a wired clip length / overlap: the panel takes it over, so the timeline and buttons match the run
+        let ch = false;
+        const cs = W(this, "clip_seconds"), ov = W(this, "overlap_frames");
+        if (wd.frames && cs && clipFrames(+cs.value) !== wd.frames) { cs.value = +(wd.frames / FPS).toFixed(4); ch = true; }
+        if (wd.overlap != null && ov && +ov.value !== wd.overlap) { ov.value = wd.overlap; ch = true; }
+        if (ch) { this._gas.split = false; this._gas.loadTr?.(); }
+        syncInputs(this);
+      }
       if (s && this._gas) { this._gas.shot = +s; if (this._gas.view !== "edit") paint(this); }
       return r;
     };

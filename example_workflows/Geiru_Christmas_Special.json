@@ -1,0 +1,3738 @@
+{
+ "id": "9bafcb51-6377-54b9-ad99-ca6f75ca4f05",
+ "revision": 0,
+ "last_node_id": 3040,
+ "last_link_id": 125,
+ "nodes": [
+  {
+   "id": 401,
+   "type": "UNETLoader",
+   "pos": [
+    -259.37424600999975,
+    66
+   ],
+   "size": [
+    420,
+    84
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "UNETLoader",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "unet_name",
+     "name": "unet_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "unet_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "weight_dtype",
+     "name": "weight_dtype",
+     "type": "COMBO",
+     "widget": {
+      "name": "weight_dtype"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      1
+     ]
+    }
+   ],
+   "widgets_values": [
+    "SDFlux\\minimax\\MiniMax-H3-Ref2VA-pruned_int8_convrot.safetensors",
+    "default"
+   ],
+   "widgets_values_named": {
+    "unet_name": "SDFlux\\minimax\\MiniMax-H3-Ref2VA-pruned_int8_convrot.safetensors",
+    "weight_dtype": "default"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 398,
+   "type": "CLIPLoader",
+   "pos": [
+    -259.37424600999975,
+    254
+   ],
+   "size": [
+    420,
+    108
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "CLIPLoader",
+    "models": [
+     {
+      "name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "directory": "text_encoders"
+     }
+    ],
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "clip_name",
+     "name": "clip_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "clip_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "type",
+     "name": "type",
+     "type": "COMBO",
+     "widget": {
+      "name": "type"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "device",
+     "name": "device",
+     "shape": 7,
+     "type": "COMBO",
+     "widget": {
+      "name": "device"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      7
+     ]
+    }
+   ],
+   "widgets_values": [
+    "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "minimax",
+    "default"
+   ],
+   "widgets_values_named": {
+    "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "type": "minimax",
+    "device": "default"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 399,
+   "type": "VAELoader",
+   "pos": [
+    -259.37424600999975,
+    466
+   ],
+   "size": [
+    420,
+    60
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "minimax_h3_video_vae_fp16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors",
+      "directory": "vae"
+     }
+    ],
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "vae_name",
+     "name": "vae_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "vae_name"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      8,
+      30
+     ]
+    }
+   ],
+   "title": "H3 Video VAE",
+   "widgets_values": [
+    "minimax_h3_video_vae_int8_convrot.safetensors"
+   ],
+   "widgets_values_named": {
+    "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 400,
+   "type": "VAELoader",
+   "pos": [
+    -259.37424600999975,
+    630
+   ],
+   "size": [
+    420,
+    60
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "minimax_h3_audio_vae_fp32.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors",
+      "directory": "vae"
+     }
+    ],
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "vae_name",
+     "name": "vae_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "vae_name"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      9,
+      32
+     ]
+    }
+   ],
+   "title": "H3 Audio VAE",
+   "widgets_values": [
+    "minimax_h3_audio_vae_fp32.safetensors"
+   ],
+   "widgets_values_named": {
+    "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 2001,
+   "type": "MiniMaxChunkFeedForward",
+   "pos": [
+    260.62575399000025,
+    66
+   ],
+   "size": [
+    420,
+    82
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfyui-kjnodes",
+    "ver": "1.5.0",
+    "Node name for S&R": "MiniMaxChunkFeedForward",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    },
+    {
+     "localized_name": "chunks",
+     "name": "chunks",
+     "type": "INT",
+     "widget": {
+      "name": "chunks"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "seq_threshold",
+     "name": "seq_threshold",
+     "type": "INT",
+     "widget": {
+      "name": "seq_threshold"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      2
+     ]
+    }
+   ],
+   "title": "VRAM saver: chunk feed-forward",
+   "widgets_values": [
+    4,
+    2048
+   ],
+   "widgets_values_named": {
+    "chunks": "4",
+    "seq_threshold": "2048"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 2002,
+   "type": "MiniMaxLowVRAMAttention",
+   "pos": [
+    260.62575399000025,
+    252
+   ],
+   "size": [
+    420,
+    60
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfyui-kjnodes",
+    "ver": "1.5.0",
+    "Node name for S&R": "MiniMaxLowVRAMAttention",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 2
+    },
+    {
+     "localized_name": "head_chunks",
+     "name": "head_chunks",
+     "type": "INT",
+     "widget": {
+      "name": "head_chunks"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      3
+     ]
+    }
+   ],
+   "title": "VRAM saver: low VRAM attention",
+   "widgets_values": [
+    4
+   ],
+   "widgets_values_named": {
+    "head_chunks": "4"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 2003,
+   "type": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+   "pos": [
+    260.62575399000025,
+    416
+   ],
+   "size": [
+    420,
+    40
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfyui-kjnodes",
+    "ver": "1.5.0",
+    "Node name for S&R": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      4
+     ]
+    }
+   ],
+   "title": "Sage attention",
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 2004,
+   "type": "LoraLoaderModelOnly",
+   "pos": [
+    260.62575399000025,
+    560
+   ],
+   "size": [
+    420,
+    82
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.41.0",
+    "Node name for S&R": "LoraLoaderModelOnly",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 4
+    },
+    {
+     "localized_name": "lora_name",
+     "name": "lora_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "lora_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "strength_model",
+     "name": "strength_model",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength_model"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      5
+     ]
+    }
+   ],
+   "title": "Turbo LoRA",
+   "widgets_values": [
+    "minimaxloras\\turbo\\minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_resized_avg_rank_64_bf16.safetensors",
+    1
+   ],
+   "widgets_values_named": {
+    "lora_name": "minimaxloras\\turbo\\minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_resized_avg_rank_64_bf16.safetensors",
+    "strength_model": "1"
+   },
+   "color": "#432",
+   "bgcolor": "#653"
+  },
+  {
+   "id": 2005,
+   "type": "LoraLoaderModelOnly",
+   "pos": [
+    260.62575399000025,
+    746
+   ],
+   "size": [
+    420,
+    82
+   ],
+   "flags": {},
+   "order": 23,
+   "mode": 4,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.41.0",
+    "Node name for S&R": "LoraLoaderModelOnly",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 5
+    },
+    {
+     "localized_name": "lora_name",
+     "name": "lora_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "lora_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "strength_model",
+     "name": "strength_model",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength_model"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "title": "Extra LoRA (optional)",
+   "widgets_values": [
+    "minimaxloras\\MiniMax3_Boob Physics_v1.safetensors",
+    1
+   ],
+   "widgets_values_named": {
+    "lora_name": "minimaxloras\\MiniMax3_Boob Physics_v1.safetensors",
+    "strength_model": "1"
+   },
+   "color": "#432",
+   "bgcolor": "#653"
+  },
+  {
+   "id": 5,
+   "type": "MiniMaxH3SigmaShift",
+   "pos": [
+    260.62575399000025,
+    932
+   ],
+   "size": [
+    420,
+    82
+   ],
+   "flags": {},
+   "order": 24,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "MiniMaxH3SigmaShift",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 6
+    },
+    {
+     "localized_name": "shift_video",
+     "name": "shift_video",
+     "type": "FLOAT",
+     "widget": {
+      "name": "shift_video"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "shift_audio",
+     "name": "shift_audio",
+     "type": "FLOAT",
+     "widget": {
+      "name": "shift_audio"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      23,
+      86
+     ]
+    }
+   ],
+   "title": "Sigma shift",
+   "widgets_values": [
+    12,
+    3
+   ],
+   "widgets_values_named": {
+    "shift_video": "12",
+    "shift_audio": "3"
+   },
+   "color": "#332922",
+   "bgcolor": "#593930"
+  },
+  {
+   "id": 2010,
+   "type": "LoadImage",
+   "pos": [
+    -259.37424600999975,
+    794
+   ],
+   "size": [
+    300,
+    340
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.41.0",
+    "Node name for S&R": "LoadImage",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "choose file to upload",
+     "name": "upload",
+     "type": "IMAGEUPLOAD",
+     "widget": {
+      "name": "upload"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      10,
+      45
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": []
+    }
+   ],
+   "title": "Picture 1 (subject)",
+   "widgets_values": [
+    "Santa_Geiru.png",
+    "image"
+   ],
+   "widgets_values_named": {
+    "image": "Santa_Geiru.png",
+    "upload": "image"
+   },
+   "color": "#233",
+   "bgcolor": "#355"
+  },
+  {
+   "id": 2011,
+   "type": "LoadImage",
+   "pos": [
+    -259.37424600999975,
+    1238
+   ],
+   "size": [
+    300,
+    340
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.41.0",
+    "Node name for S&R": "LoadImage",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "choose file to upload",
+     "name": "upload",
+     "type": "IMAGEUPLOAD",
+     "widget": {
+      "name": "upload"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      11,
+      46
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": []
+    }
+   ],
+   "title": "Picture 2 (background)",
+   "widgets_values": [
+    "Christmas_Morning.png",
+    "image"
+   ],
+   "widgets_values_named": {
+    "image": "Christmas_Morning.png",
+    "upload": "image"
+   },
+   "color": "#233",
+   "bgcolor": "#355"
+  },
+  {
+   "id": 110,
+   "type": "MiniMaxH3ReferenceToVideo",
+   "pos": [
+    3262.2536594244298,
+    130.50851000000125
+   ],
+   "size": [
+    468,
+    464
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "MiniMaxH3ReferenceToVideo",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "prompt": true
+     },
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 48
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "length",
+     "name": "length",
+     "type": "INT",
+     "widget": {
+      "name": "length"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "ref_image_size",
+     "name": "ref_image_size",
+     "type": "COMBO",
+     "widget": {
+      "name": "ref_image_size"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "shape": 7,
+     "type": "VAE",
+     "link": 8
+    },
+    {
+     "localized_name": "audio_vae",
+     "name": "audio_vae",
+     "shape": 7,
+     "type": "VAE",
+     "link": 9
+    },
+    {
+     "name": "ref_images",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "ref_image_0",
+     "localized_name": "ref_image_0",
+     "name": "ref_images.ref_image_0",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 10
+    },
+    {
+     "localized_name": "ref_image_1",
+     "name": "ref_images.ref_image_1",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 11
+    },
+    {
+     "localized_name": "ref_image_2",
+     "name": "ref_images.ref_image_2",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "ref_videos",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "ref_video_0",
+     "localized_name": "ref_video_0",
+     "name": "ref_videos.ref_video_0",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "ref_video_audios",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "ref_video_audio_0",
+     "localized_name": "ref_video_audio_0",
+     "name": "ref_video_audios.ref_video_audio_0",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": null
+    },
+    {
+     "name": "ref_audios",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "ref_audio_0",
+     "localized_name": "ref_audio_0",
+     "name": "ref_audios.ref_audio_0",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": 112
+    },
+    {
+     "localized_name": "ref_audio_1",
+     "name": "ref_audios.ref_audio_1",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      71
+     ]
+    },
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      76
+     ]
+    }
+   ],
+   "title": "PROMPT + REFERENCES (Ref2VA)",
+   "widgets_values": [
+    "subject_definitions:\n<Subject 1> is the adult woman whose appearance comes from <Picture 1>. Preserve her face, curvy body proportions, pink hair, red clown nose, rainbow choker, pink-and-white winged costume with button detailing, pink gloves, rainbow cuffs, and visible accessories.\n<Picture 2> is the background only. It contains no subject. It supplies the colorful paneled backdrop for the scene, including its colors and lighting. Reproduce it as shown, with no added people or objects.\n\nsummary:\n[reference generation] <Subject 1> stands in front of the backdrop from <Picture 2>, waves at the camera, does a slow full spin in place, and finishes facing the camera with her hands on her hips over a 5-second clip. The camera is stationary.\n\nretention_analysis:\n<Subject 1> (throughout [Shot 1]): fully_preserved - retain her face, hair, clown nose, costume, gloves, and curvy figure from <Picture 1> while she waves, spins, and poses.\n<Picture 2> (background throughout [Shot 1]): fully_preserved - follow <Picture 2> exactly for the backdrop, its colors, and its lighting.\n\ndetailed_description:\nPhotorealistic live-action rendering with the same character appearance as the references, placed against the background from <Picture 2>. Soft, even studio lighting matches the backdrop. The camera is stationary for the entire clip: a locked-off, fixed medium-wide frame with no pan, tilt, zoom, or movement.\n\n[Shot 1] A medium-wide shot frames <Subject 1> standing in the center of the frame, full body visible from head to knees, in front of the colorful paneled backdrop from <Picture 2>. She faces the camera with a bright, open smile, her arms relaxed at her sides and her pink hair resting on her shoulders. She raises her right gloved hand to shoulder height and waves at the camera three times, her rainbow cuff swinging slightly with each wave. She lowers her hand, shifts her weight onto her toes, and begins a slow spin to her left in place. Her winged costume fans outward as she turns, showing her side, then her back, then her other side, while her pink hair swings out and settles. She completes the full turn and comes back to face the camera, planting her feet shoulder-width apart. She places both gloved hands on her hips, tilts her head slightly to the right, and holds the pose with a wide smile, her red clown nose catching the light. She stays still in this pose until the end of the shot, centered in the frame in front of the backdrop.\n\noverall_soundscape:\nQuiet room tone, with the soft rustle of her costume as she turns and the light tap of her shoes on the floor.\n\nnon_diegetic_music:\nLight, bouncy pop music plays throughout, with a steady beat, bright synths, and a quick tempo.",
+    768,
+    768,
+    345,
+    "match"
+   ],
+   "widgets_values_named": {
+    "prompt": "subject_definitions:\n<Subject 1> is the adult woman whose appearance comes from <Picture 1>. Preserve her face, curvy body proportions, pink hair, red clown nose, rainbow choker, pink-and-white winged costume with button detailing, pink gloves, rainbow cuffs, and visible accessories.\n<Picture 2> is the background only. It contains no subject. It supplies the colorful paneled backdrop for the scene, including its colors and lighting. Reproduce it as shown, with no added people or objects.\n\nsummary:\n[reference generation] <Subject 1> stands in front of the backdrop from <Picture 2>, waves at the camera, does a slow full spin in place, and finishes facing the camera with her hands on her hips over a 5-second clip. The camera is stationary.\n\nretention_analysis:\n<Subject 1> (throughout [Shot 1]): fully_preserved - retain her face, hair, clown nose, costume, gloves, and curvy figure from <Picture 1> while she waves, spins, and poses.\n<Picture 2> (background throughout [Shot 1]): fully_preserved - follow <Picture 2> exactly for the backdrop, its colors, and its lighting.\n\ndetailed_description:\nPhotorealistic live-action rendering with the same character appearance as the references, placed against the background from <Picture 2>. Soft, even studio lighting matches the backdrop. The camera is stationary for the entire clip: a locked-off, fixed medium-wide frame with no pan, tilt, zoom, or movement.\n\n[Shot 1] A medium-wide shot frames <Subject 1> standing in the center of the frame, full body visible from head to knees, in front of the colorful paneled backdrop from <Picture 2>. She faces the camera with a bright, open smile, her arms relaxed at her sides and her pink hair resting on her shoulders. She raises her right gloved hand to shoulder height and waves at the camera three times, her rainbow cuff swinging slightly with each wave. She lowers her hand, shifts her weight onto her toes, and begins a slow spin to her left in place. Her winged costume fans outward as she turns, showing her side, then her back, then her other side, while her pink hair swings out and settles. She completes the full turn and comes back to face the camera, planting her feet shoulder-width apart. She places both gloved hands on her hips, tilts her head slightly to the right, and holds the pose with a wide smile, her red clown nose catching the light. She stays still in this pose until the end of the shot, centered in the frame in front of the backdrop.\n\noverall_soundscape:\nQuiet room tone, with the soft rustle of her costume as she turns and the light tap of her shoes on the floor.\n\nnon_diegetic_music:\nLight, bouncy pop music plays throughout, with a steady beat, bright synths, and a quick tempo.",
+    "width": "768",
+    "height": "768",
+    "length": "345",
+    "ref_image_size": "match"
+   },
+   "color": "#232",
+   "bgcolor": "#353"
+  },
+  {
+   "id": 418,
+   "type": "RandomNoise",
+   "pos": [
+    4582.829390190365,
+    20
+   ],
+   "size": [
+    287.86850524707927,
+    82
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.34.0",
+    "Node name for S&R": "RandomNoise",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "noise_seed",
+     "name": "noise_seed",
+     "type": "INT",
+     "widget": {
+      "name": "noise_seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "NOISE",
+     "name": "NOISE",
+     "type": "NOISE",
+     "links": [
+      24
+     ]
+    }
+   ],
+   "title": "Seed",
+   "widgets_values": [
+    1234,
+    "fixed"
+   ],
+   "widgets_values_named": {
+    "noise_seed": "1234",
+    "control_after_generate": "fixed"
+   },
+   "color": "#232",
+   "bgcolor": "#353"
+  },
+  {
+   "id": 121,
+   "type": "BasicGuider",
+   "pos": [
+    4582.829390190365,
+    205.99999999999997
+   ],
+   "size": [
+    300,
+    70
+   ],
+   "flags": {},
+   "order": 31,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "BasicGuider",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 91
+    },
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 71
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "GUIDER",
+     "name": "GUIDER",
+     "type": "GUIDER",
+     "links": [
+      25
+     ]
+    }
+   ]
+  },
+  {
+   "id": 910,
+   "type": "KSamplerSelect",
+   "pos": [
+    4582.829390190365,
+    380
+   ],
+   "size": [
+    300,
+    60
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.41.0",
+    "Node name for S&R": "KSamplerSelect",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "sampler_name",
+     "name": "sampler_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "sampler_name"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "SAMPLER",
+     "name": "SAMPLER",
+     "type": "SAMPLER",
+     "links": [
+      26
+     ]
+    }
+   ],
+   "widgets_values": [
+    "er_sde"
+   ],
+   "widgets_values_named": {
+    "sampler_name": "er_sde"
+   }
+  },
+  {
+   "id": 123,
+   "type": "BasicScheduler",
+   "pos": [
+    4582.829390190365,
+    544.0000000000001
+   ],
+   "size": [
+    300,
+    110
+   ],
+   "flags": {},
+   "order": 25,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "BasicScheduler",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 23
+    },
+    {
+     "localized_name": "scheduler",
+     "name": "scheduler",
+     "type": "COMBO",
+     "widget": {
+      "name": "scheduler"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "steps",
+     "name": "steps",
+     "type": "INT",
+     "widget": {
+      "name": "steps"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "SIGMAS",
+     "name": "SIGMAS",
+     "type": "SIGMAS",
+     "links": [
+      27
+     ]
+    }
+   ],
+   "widgets_values": [
+    "beta",
+    8,
+    1
+   ],
+   "widgets_values_named": {
+    "scheduler": "beta",
+    "steps": "8",
+    "denoise": "1"
+   }
+  },
+  {
+   "id": 124,
+   "type": "SamplerCustomAdvanced",
+   "pos": [
+    5022.829390190366,
+    20
+   ],
+   "size": [
+    300,
+    408
+   ],
+   "flags": {},
+   "order": 32,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "SamplerCustomAdvanced",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "noise",
+     "name": "noise",
+     "type": "NOISE",
+     "link": 24
+    },
+    {
+     "localized_name": "guider",
+     "name": "guider",
+     "type": "GUIDER",
+     "link": 25
+    },
+    {
+     "localized_name": "sampler",
+     "name": "sampler",
+     "type": "SAMPLER",
+     "link": 26
+    },
+    {
+     "localized_name": "sigmas",
+     "name": "sigmas",
+     "type": "SIGMAS",
+     "link": 27
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 119
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "output",
+     "name": "output",
+     "type": "LATENT",
+     "links": [
+      29,
+      31,
+      44
+     ]
+    },
+    {
+     "localized_name": "denoised_output",
+     "name": "denoised_output",
+     "type": "LATENT",
+     "links": []
+    }
+   ],
+   "title": "Sampler",
+   "widgets_values": [],
+   "widgets_values_named": {}
+  },
+  {
+   "id": 130,
+   "type": "VAEDecode",
+   "pos": [
+    5426.829390190364,
+    20
+   ],
+   "size": [
+    240,
+    70
+   ],
+   "flags": {},
+   "order": 33,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "VAEDecode",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 29
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 30
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      123
+     ]
+    }
+   ],
+   "title": "Frames"
+  },
+  {
+   "id": 131,
+   "type": "VAEDecodeAudio",
+   "pos": [
+    5426.829390190364,
+    193.99999999999997
+   ],
+   "size": [
+    240,
+    70
+   ],
+   "flags": {},
+   "order": 34,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.30.0",
+    "Node name for S&R": "VAEDecodeAudio",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 31
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 32
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "AUDIO",
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "links": [
+      122
+     ]
+    }
+   ],
+   "title": "Audio"
+  },
+  {
+   "id": 133,
+   "type": "VHS_VideoCombine",
+   "pos": [
+    6177.933390190365,
+    17.33800000000003
+   ],
+   "size": [
+    420,
+    748
+   ],
+   "flags": {},
+   "order": 37,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfyui-videohelpersuite",
+    "ver": "1.7.7",
+    "Node name for S&R": "VHS_VideoCombine",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 124
+    },
+    {
+     "localized_name": "frame_rate",
+     "name": "frame_rate",
+     "type": "FLOAT",
+     "widget": {
+      "name": "frame_rate"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "loop_count",
+     "name": "loop_count",
+     "type": "INT",
+     "widget": {
+      "name": "loop_count"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "filename_prefix",
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "format",
+     "name": "format",
+     "type": "COMBO",
+     "widget": {
+      "name": "format"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "pingpong",
+     "name": "pingpong",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "pingpong"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "save_output",
+     "name": "save_output",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "save_output"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": 125
+    },
+    {
+     "localized_name": "meta_batch",
+     "name": "meta_batch",
+     "shape": 7,
+     "type": "VHS_BatchManager",
+     "link": null
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "shape": 7,
+     "type": "VAE",
+     "link": null
+    },
+    {
+     "name": "pix_fmt",
+     "type": [
+      "yuv420p",
+      "yuv420p10le"
+     ],
+     "widget": {
+      "name": "pix_fmt"
+     },
+     "link": null
+    },
+    {
+     "name": "crf",
+     "type": "INT",
+     "widget": {
+      "name": "crf"
+     },
+     "link": null
+    },
+    {
+     "name": "save_metadata",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "save_metadata"
+     },
+     "link": null
+    },
+    {
+     "name": "trim_to_audio",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "trim_to_audio"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "Filenames",
+     "name": "Filenames",
+     "type": "VHS_FILENAMES",
+     "links": []
+    }
+   ],
+   "title": "SAVE THIS CLIP",
+   "widgets_values": {
+    "frame_rate": 24,
+    "loop_count": 0,
+    "filename_prefix": "Geiru_Christmas_Special/clip",
+    "format": "video/h264-mp4",
+    "pix_fmt": "yuv420p",
+    "crf": 16,
+    "save_metadata": false,
+    "trim_to_audio": false,
+    "pingpong": false,
+    "save_output": true,
+    "videopreview": {
+     "hidden": false,
+     "paused": false,
+     "params": {}
+    }
+   },
+   "widgets_values_named": {
+    "frame_rate": "24",
+    "loop_count": "0",
+    "filename_prefix": "Geiru_Christmas_Special/clip",
+    "format": "video/h264-mp4",
+    "pix_fmt": "yuv420p",
+    "crf": "16",
+    "save_metadata": "False",
+    "trim_to_audio": "False",
+    "pingpong": "False",
+    "save_output": "True",
+    "videopreview": "{'hidden': False, 'paused': False, 'params': {}}"
+   }
+  },
+  {
+   "id": 1004,
+   "type": "MarkdownNote",
+   "pos": [
+    -1359,
+    66
+   ],
+   "size": [
+    1020,
+    1890
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "properties": {
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [],
+   "outputs": [],
+   "title": "READ ME",
+   "widgets_values": [
+    "# \ud83c\udf84 Geiru Christmas Special\n\nA MiniMax H3 music video workflow: a character sings and dances to a full song, one shot at a time. The **Geiru Audio Splitter** gives every shot its piece of the song, and the **Geiru Context** chain carries each shot into the next.\n\n---\n\n## 1 \u00b7 Set it up\n\n| What | How |\n|:--|:--|\n| **Song** | Load it on the **Geiru Audio Splitter**: click the file name to pick a file from `ComfyUI/input`, or drop one on the node. |\n| **Pictures** | Load them on the **Picture 1** and **Picture 2** nodes. Refer to them in the prompt as `<Picture 1>` and `<Picture 2>`, in the order they plug into `ref_image_0`, `ref_image_1`. |\n| **Prompt** | Write it in the **H3 Prompt IDE**. `<Audio 1>` is the shot's piece of the song. |\n\n---\n\n## 2 \u00b7 Make the video\n\nUse the buttons on the **Geiru Chain** node, not ComfyUI's Run:\n\n| Button | What it does |\n|:--|:--|\n| **Run / Re-roll** | Makes the current clip again (change the seed for a new take) |\n| **Approve** | Keeps this clip and makes the next one |\n| **Chain** | Keeps approving automatically (`segments` = how many clips, 0 = until Stop) |\n| **Reset** | Back to the start (Load 0 / Save 1) |\n| **Clear latents** | Deletes the saved clips in the folder |\n\n**First clip:** Load 0 / Save 1 (nothing is loaded, it starts fresh). Then Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Geiru Chain must stay inside the **Context + Load/Save + Chain** group or the buttons do nothing.\n\nThe Audio Splitter reads the shot number from the **Geiru Shot Counter** and gives each shot its piece of the song, so nothing needs rewiring between shots. Its timeline shows how many clips the song makes: set `segments` to that number to make the whole song.\n\n---\n\n## 3 \u00b7 Settings that must match\n\n| Setting | Where |\n|:--|:--|\n| **Clip length** | The same on the Audio Splitter and the length on the prompt node. Lengths are 5 + 17n frames. A length that's a multiple of 3 shows green on the splitter and keeps the sound on the frame grid. |\n| **Overlap** | The same on Geiru Context and the Audio Splitter (39 here). |\n| **Resolution** | Set on the prompt node. |\n\nDegradation protection (Context Noise, Geiru Keystone and Keystone Attention) keeps the look steady down a long chain.\n\n---\n\n## 4 \u00b7 The nodes in this workflow\n\n| Node | What it does here |\n|:--|:--|\n| **Geiru Audio Splitter** | Loads the song, edits it, and gives out the current shot's clip: as **audio** (to the references and the prompt) and as a locked **audio latent** for the sampler. Press \u2702 Edit to cut, separate vocals, or give the latent its own mix. |\n| **H3 Prompt IDE** | Where you write the prompt, with the pictures and the shot's audio as references. |\n| **Reference To Video (Ref2VA)** | Builds the video latent from the prompt, the pictures and the audio, at the resolution and length you set. |\n| **Geiru Context** | Carries the last frames of the shot before (the overlap) into this one, so the shots flow together. Its `degradation_protection` switch turns the three protection nodes on and off together. |\n| **Geiru Context Noise** | Adds a little noise to the held frames so they don't bake in and darken over a long chain. |\n| **Geiru Keystone** | Locks clip 1's first frame into the start of every shot, so detail and colour hold. |\n| **Geiru Keystone Attention** | Makes that keystone frame pull harder than the carried frames on the lighting blocks, to hold clip 1's brightness. |\n| **Separate / Concat AV Latent** | Takes the video part of the latent and joins it with the splitter's audio latent, so the song is locked in for the sampler. |\n| **Geiru Shot Counter** | Keeps track of the shot number. The Audio Splitter reads it by itself. |\n| **Geiru Chain \u00b7 Save / Load Latent** | The Chain's buttons run, approve and chain the shots. Save keeps each shot's latent, Load hands the last one to Geiru Context. |\n| **Geiru Context Trim** | Off here. Turn it on to cut the overlap off each clip so the clips join end to end. |\n| **Geiru Clip Combiner** | Joins the finished clips into one video. See **Joining the Clips**. |\n\n---\n\n> ## \ud83c\udf81 Easter egg\n> As saved, this workflow is set up for a Christmas special. Get these two things and press **Chain**: it makes a 12-clip chain of the whole song with the current settings.\n>\n> - **The song:** [We Wish You A Merry Christmas (Lounge Vocal)](https://pixabay.com/music/christmas-we-wish-you-a-merry-christmas-lounge-vocal-featured-anya-saribekyan-646632/) by Art_Roseman, vocals by Anya Saribekyan, on Pixabay. Put it in `ComfyUI/input/geiru_audio`.\n> - **The pictures:** **Santa_Geiru.png** and **Christmas_Morning.png** are in this repo's [`example_workflows`](https://github.com/roycho87/geiru_cutting_room/tree/main/example_workflows) folder. Put them in `ComfyUI/input`.\n"
+   ],
+   "widgets_values_named": {
+    "text": "# \ud83c\udf84 Geiru Christmas Special\n\nA MiniMax H3 music video workflow: a character sings and dances to a full song, one shot at a time. The **Geiru Audio Splitter** gives every shot its piece of the song, and the **Geiru Context** chain carries each shot into the next.\n\n---\n\n## 1 \u00b7 Set it up\n\n| What | How |\n|:--|:--|\n| **Song** | Load it on the **Geiru Audio Splitter**: click the file name to pick a file from `ComfyUI/input`, or drop one on the node. |\n| **Pictures** | Load them on the **Picture 1** and **Picture 2** nodes. Refer to them in the prompt as `<Picture 1>` and `<Picture 2>`, in the order they plug into `ref_image_0`, `ref_image_1`. |\n| **Prompt** | Write it in the **H3 Prompt IDE**. `<Audio 1>` is the shot's piece of the song. |\n\n---\n\n## 2 \u00b7 Make the video\n\nUse the buttons on the **Geiru Chain** node, not ComfyUI's Run:\n\n| Button | What it does |\n|:--|:--|\n| **Run / Re-roll** | Makes the current clip again (change the seed for a new take) |\n| **Approve** | Keeps this clip and makes the next one |\n| **Chain** | Keeps approving automatically (`segments` = how many clips, 0 = until Stop) |\n| **Reset** | Back to the start (Load 0 / Save 1) |\n| **Clear latents** | Deletes the saved clips in the folder |\n\n**First clip:** Load 0 / Save 1 (nothing is loaded, it starts fresh). Then Load 1 / Save 2, and so on. The buttons step these for you.\n\nLoad, Save and Geiru Chain must stay inside the **Context + Load/Save + Chain** group or the buttons do nothing.\n\nThe Audio Splitter reads the shot number from the **Geiru Shot Counter** and gives each shot its piece of the song, so nothing needs rewiring between shots. Its timeline shows how many clips the song makes: set `segments` to that number to make the whole song.\n\n---\n\n## 3 \u00b7 Settings that must match\n\n| Setting | Where |\n|:--|:--|\n| **Clip length** | The same on the Audio Splitter and the length on the prompt node. Lengths are 5 + 17n frames. A length that's a multiple of 3 shows green on the splitter and keeps the sound on the frame grid. |\n| **Overlap** | The same on Geiru Context and the Audio Splitter (39 here). |\n| **Resolution** | Set on the prompt node. |\n\nDegradation protection (Context Noise, Geiru Keystone and Keystone Attention) keeps the look steady down a long chain.\n\n---\n\n## 4 \u00b7 The nodes in this workflow\n\n| Node | What it does here |\n|:--|:--|\n| **Geiru Audio Splitter** | Loads the song, edits it, and gives out the current shot's clip: as **audio** (to the references and the prompt) and as a locked **audio latent** for the sampler. Press \u2702 Edit to cut, separate vocals, or give the latent its own mix. |\n| **H3 Prompt IDE** | Where you write the prompt, with the pictures and the shot's audio as references. |\n| **Reference To Video (Ref2VA)** | Builds the video latent from the prompt, the pictures and the audio, at the resolution and length you set. |\n| **Geiru Context** | Carries the last frames of the shot before (the overlap) into this one, so the shots flow together. Its `degradation_protection` switch turns the three protection nodes on and off together. |\n| **Geiru Context Noise** | Adds a little noise to the held frames so they don't bake in and darken over a long chain. |\n| **Geiru Keystone** | Locks clip 1's first frame into the start of every shot, so detail and colour hold. |\n| **Geiru Keystone Attention** | Makes that keystone frame pull harder than the carried frames on the lighting blocks, to hold clip 1's brightness. |\n| **Separate / Concat AV Latent** | Takes the video part of the latent and joins it with the splitter's audio latent, so the song is locked in for the sampler. |\n| **Geiru Shot Counter** | Keeps track of the shot number. The Audio Splitter reads it by itself. |\n| **Geiru Chain \u00b7 Save / Load Latent** | The Chain's buttons run, approve and chain the shots. Save keeps each shot's latent, Load hands the last one to Geiru Context. |\n| **Geiru Context Trim** | Off here. Turn it on to cut the overlap off each clip so the clips join end to end. |\n| **Geiru Clip Combiner** | Joins the finished clips into one video. See **Joining the Clips**. |\n\n---\n\n> ## \ud83c\udf81 Easter egg\n> As saved, this workflow is set up for a Christmas special. Get these two things and press **Chain**: it makes a 12-clip chain of the whole song with the current settings.\n>\n> - **The song:** [We Wish You A Merry Christmas (Lounge Vocal)](https://pixabay.com/music/christmas-we-wish-you-a-merry-christmas-lounge-vocal-featured-anya-saribekyan-646632/) by Art_Roseman, vocals by Anya Saribekyan, on Pixabay. Put it in `ComfyUI/input/geiru_audio`.\n> - **The pictures:** **Santa_Geiru.png** and **Christmas_Morning.png** are in this repo's [`example_workflows`](https://github.com/roycho87/geiru_cutting_room/tree/main/example_workflows) folder. Put them in `ComfyUI/input`.\n"
+   },
+   "color": "#7a1f45",
+   "bgcolor": "#2a1220"
+  },
+  {
+   "id": 2021,
+   "type": "GeiruLoadLatent",
+   "pos": [
+    3888.8647770015414,
+    350
+   ],
+   "size": [
+    500,
+    170
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "GeiruLoadLatent",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "latent_path",
+     "name": "latent_path",
+     "type": "STRING",
+     "widget": {
+      "name": "latent_path"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "clip_index",
+     "name": "clip_index",
+     "type": "INT",
+     "widget": {
+      "name": "clip_index"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "stock_format",
+     "name": "stock_format",
+     "shape": 7,
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "stock_format"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "folder",
+     "name": "folder",
+     "shape": 7,
+     "type": "COMBO",
+     "widget": {
+      "name": "folder"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      67
+     ]
+    },
+    {
+     "localized_name": "clip_index",
+     "name": "clip_index",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "localized_name": "shot",
+     "name": "shot",
+     "type": "INT",
+     "links": null
+    }
+   ],
+   "title": "LOAD previous clip (continue from)",
+   "widgets_values": [
+    "h3_context",
+    0,
+    false,
+    "output"
+   ],
+   "widgets_values_named": {
+    "latent_path": "h3_context",
+    "clip_index": "0",
+    "stock_format": "False",
+    "folder": "output"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 2022,
+   "type": "GeiruSaveLatent",
+   "pos": [
+    3888.8647770015414,
+    580
+   ],
+   "size": [
+    500,
+    142
+   ],
+   "flags": {},
+   "order": 35,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "GeiruSaveLatent",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 44
+    },
+    {
+     "localized_name": "filename_prefix",
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "clip_index",
+     "name": "clip_index",
+     "type": "INT",
+     "widget": {
+      "name": "clip_index"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "latent_path",
+     "name": "latent_path",
+     "type": "STRING",
+     "links": []
+    }
+   ],
+   "title": "SAVE this clip (for the next one)",
+   "widgets_values": [
+    "h3_context/clip",
+    1
+   ],
+   "widgets_values_named": {
+    "filename_prefix": "h3_context/clip",
+    "clip_index": "1"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 2030,
+   "type": "H3PromptReferenceInputs",
+   "pos": [
+    2353.6446920069175,
+    59.000000000000114
+   ],
+   "size": [
+    320,
+    206
+   ],
+   "flags": {
+    "collapsed": false
+   },
+   "order": 16,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "h3-prompt-ide",
+    "ver": "9d6ceb0495c45d63f195a056d16c7327950fda58",
+    "Node name for S&R": "H3PromptReferenceInputs",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "name": "pictures",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "<Picture 1>",
+     "localized_name": "<Picture 1>",
+     "name": "pictures.<Picture 1>",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 45
+    },
+    {
+     "label": "<Picture 2>",
+     "localized_name": "<Picture 2>",
+     "name": "pictures.<Picture 2>",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 46
+    },
+    {
+     "label": "<Picture 3>",
+     "localized_name": "<Picture 3>",
+     "name": "pictures.<Picture 3>",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "videos",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "<Video 1>",
+     "localized_name": "<Video 1>",
+     "name": "videos.<Video 1>",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "audios",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "label": "<Audio 1>",
+     "localized_name": "<Audio 1>",
+     "name": "audios.<Audio 1>",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": 113
+    },
+    {
+     "label": "<Audio 2>",
+     "localized_name": "<Audio 2>",
+     "name": "audios.<Audio 2>",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "references",
+     "localized_name": "references",
+     "name": "references",
+     "type": "H3_PROMPT_REFERENCES",
+     "links": [
+      47
+     ]
+    }
+   ],
+   "title": "H3 Prompt IDE - references"
+  },
+  {
+   "id": 2031,
+   "type": "H3PromptIDE",
+   "pos": [
+    2353.6446920069175,
+    350
+   ],
+   "size": [
+    742.7158104404009,
+    1026.983046199998
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "h3-prompt-ide",
+    "ver": "9d6ceb0495c45d63f195a056d16c7327950fda58",
+    "Node name for S&R": "H3PromptIDE",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "prompt": true
+     },
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    },
+    "h3_prompt_ide_font_size": 13
+   },
+   "inputs": [
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "references",
+     "name": "references",
+     "shape": 7,
+     "type": "H3_PROMPT_REFERENCES",
+     "link": 47
+    }
+   ],
+   "outputs": [
+    {
+     "label": "text",
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "links": [
+      48
+     ]
+    }
+   ],
+   "title": "H3 Prompt IDE - write the prompt here",
+   "widgets_values": [
+    "subject_definitions:\r\n<Subject 1> is the clown girl from <Picture 1>, a fit, sexy adult woman with a toned hourglass figure, a shoulder-length wavy pink wig, a round glossy red clown nose, red lipstick, a red Santa hat with white fur trim and a white pom-pom, a red satin strapless mini dress with a fitted corset bodice, white fur trim along the neckline and the flared skirt hem, white tights, and red high heels.\r\n<Subject 2> is the Christmas living room from <Picture 2>: a decorated Christmas tree glowing with warm lights and wrapped presents on the left, tall French windows in the center with cream curtains and a snowy night view of pine trees outside, a stone fireplace with a crackling fire, a wreath, garland, and stockings on the right, warm wooden floors, and a soft beige rug in the middle of the room.\r\n<Audio 1> is the song, reused 1:1 as the complete audio of the target video; <Subject 1> lip-syncs to its vocals.\r\n\r\nsummary:\r\n[reference generation + audio reuse] <Subject 1> stands on the rug in the middle of <Subject 2> and sings along to the song in <Audio 1>, her lips matching every word of the lyrics, while she dances to the music, her bust bouncing in her red dress as she moves, gazing at the viewer with a flirtatious, seductive look.\r\n\r\nretention_analysis:\r\n<Subject 1> (appears in [Shot 1]): fully_preserved - her face, pink wig, red nose, makeup, Santa hat, red fur-trimmed dress, tights, heels, and figure from <Picture 1> are retained, adopting the warm firelight and tree lights of the room.\r\n<Subject 2> (appears in [Shot 1]): fully_preserved - the Christmas tree, presents, French windows, snowy view, fireplace, wreath, garland, stockings, floor, and rug from <Picture 2> are retained.\r\n<Audio 1>: fully_copy - <Audio 1> is reused 1:1 as the target video's complete final audio track.\r\n\r\ndetailed_description:\r\nThe target video is a realistic, live-action Christmas music video with warm, cozy light from the fireplace and the twinkling tree, true-to-life color, and real skin and fabric texture.\r\n[Shot 1] A full-body shot frames <Subject 1> standing on the beige rug in the center of <Subject 2>, facing the camera, the glowing Christmas tree and presents on the left, the snowy French windows behind her, and the crackling fireplace with its stockings and wreath on the right. As <Audio 1> plays, she sings along to its vocals, her red lips matching every word of the lyrics, her eyes locked on the lens with a sultry, half-lidded, flirtatious gaze. She sways her hips and rolls her body to the beat, her bust bouncing in her fitted red corset bodice with each move, the white fur hem of her red skirt flaring, the pom-pom of her Santa hat swinging. She runs one hand slowly up through her pink hair, then points at the viewer on a lyric with a teasing smirk, then does a slow spin, her skirt twirling out, and turns back to face the camera. On the bigger beats she shimmies her shoulders and bounces on her heels, her bust bouncing with the motion, then steps toward the camera, bites her lower lip between lines, and gives the viewer a slow, seductive wink before stepping back and swaying side to side to the music, singing with a playful, confident smile. She keeps singing, dancing, and holding the viewer's gaze with a flirty, seductive look until the end of the video. The camera holds a static shot.\r\n\r\noverall_soundscape:\r\nThe audio of the target video is <Audio 1> alone.\r\n\r\nnon_diegetic_music:\r\n<Audio 1> is directly reused as the complete soundtrack."
+   ],
+   "widgets_values_named": {
+    "prompt": "subject_definitions:\r\n<Subject 1> is the clown girl from <Picture 1>, a fit, sexy adult woman with a toned hourglass figure, a shoulder-length wavy pink wig, a round glossy red clown nose, red lipstick, a red Santa hat with white fur trim and a white pom-pom, a red satin strapless mini dress with a fitted corset bodice, white fur trim along the neckline and the flared skirt hem, white tights, and red high heels.\r\n<Subject 2> is the Christmas living room from <Picture 2>: a decorated Christmas tree glowing with warm lights and wrapped presents on the left, tall French windows in the center with cream curtains and a snowy night view of pine trees outside, a stone fireplace with a crackling fire, a wreath, garland, and stockings on the right, warm wooden floors, and a soft beige rug in the middle of the room.\r\n<Audio 1> is the song, reused 1:1 as the complete audio of the target video; <Subject 1> lip-syncs to its vocals.\r\n\r\nsummary:\r\n[reference generation + audio reuse] <Subject 1> stands on the rug in the middle of <Subject 2> and sings along to the song in <Audio 1>, her lips matching every word of the lyrics, while she dances to the music, her bust bouncing in her red dress as she moves, gazing at the viewer with a flirtatious, seductive look.\r\n\r\nretention_analysis:\r\n<Subject 1> (appears in [Shot 1]): fully_preserved - her face, pink wig, red nose, makeup, Santa hat, red fur-trimmed dress, tights, heels, and figure from <Picture 1> are retained, adopting the warm firelight and tree lights of the room.\r\n<Subject 2> (appears in [Shot 1]): fully_preserved - the Christmas tree, presents, French windows, snowy view, fireplace, wreath, garland, stockings, floor, and rug from <Picture 2> are retained.\r\n<Audio 1>: fully_copy - <Audio 1> is reused 1:1 as the target video's complete final audio track.\r\n\r\ndetailed_description:\r\nThe target video is a realistic, live-action Christmas music video with warm, cozy light from the fireplace and the twinkling tree, true-to-life color, and real skin and fabric texture.\r\n[Shot 1] A full-body shot frames <Subject 1> standing on the beige rug in the center of <Subject 2>, facing the camera, the glowing Christmas tree and presents on the left, the snowy French windows behind her, and the crackling fireplace with its stockings and wreath on the right. As <Audio 1> plays, she sings along to its vocals, her red lips matching every word of the lyrics, her eyes locked on the lens with a sultry, half-lidded, flirtatious gaze. She sways her hips and rolls her body to the beat, her bust bouncing in her fitted red corset bodice with each move, the white fur hem of her red skirt flaring, the pom-pom of her Santa hat swinging. She runs one hand slowly up through her pink hair, then points at the viewer on a lyric with a teasing smirk, then does a slow spin, her skirt twirling out, and turns back to face the camera. On the bigger beats she shimmies her shoulders and bounces on her heels, her bust bouncing with the motion, then steps toward the camera, bites her lower lip between lines, and gives the viewer a slow, seductive wink before stepping back and swaying side to side to the music, singing with a playful, confident smile. She keeps singing, dancing, and holding the viewer's gaze with a flirty, seductive look until the end of the video. The camera holds a static shot.\r\n\r\noverall_soundscape:\r\nThe audio of the target video is <Audio 1> alone.\r\n\r\nnon_diegetic_music:\r\n<Audio 1> is directly reused as the complete soundtrack."
+   }
+  },
+  {
+   "id": 3001,
+   "type": "H3ClownContextExperimental",
+   "pos": [
+    3888.8647770015414,
+    20
+   ],
+   "size": [
+    500,
+    270
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "H3ClownContextExperimental",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 76
+    },
+    {
+     "localized_name": "head_frames",
+     "name": "head_frames",
+     "type": "INT",
+     "widget": {
+      "name": "head_frames"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "drop_last",
+     "name": "drop_last",
+     "type": "INT",
+     "widget": {
+      "name": "drop_last"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "drop_first",
+     "name": "drop_first",
+     "type": "INT",
+     "widget": {
+      "name": "drop_first"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "hold_audio",
+     "name": "hold_audio",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "hold_audio"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "first_shot",
+     "name": "first_shot",
+     "type": "INT",
+     "widget": {
+      "name": "first_shot"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audio_drop_last",
+     "name": "audio_drop_last",
+     "type": "INT",
+     "widget": {
+      "name": "audio_drop_last"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audio_feather_ticks",
+     "name": "audio_feather_ticks",
+     "type": "INT",
+     "widget": {
+      "name": "audio_feather_ticks"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "degradation_protection",
+     "name": "degradation_protection",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "degradation_protection"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "shape": 7,
+     "type": "INT",
+     "link": 66
+    },
+    {
+     "localized_name": "previous_shot",
+     "name": "previous_shot",
+     "shape": 7,
+     "type": "LATENT",
+     "link": 67
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "av_latent",
+     "name": "av_latent",
+     "type": "LATENT",
+     "links": [
+      84
+     ]
+    }
+   ],
+   "widgets_values": [
+    39,
+    17,
+    0,
+    false,
+    1,
+    0,
+    0,
+    true
+   ],
+   "widgets_values_named": {
+    "head_frames": "39",
+    "drop_last": "17",
+    "drop_first": "0",
+    "hold_audio": "False",
+    "first_shot": "1",
+    "audio_drop_last": "0",
+    "audio_feather_ticks": "0",
+    "degradation_protection": "True"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3010,
+   "type": "H3ClownShotCounter",
+   "pos": [
+    1040,
+    -624
+   ],
+   "size": [
+    340,
+    208
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "H3ClownShotCounter",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "type": "INT",
+     "widget": {
+      "name": "shot_number"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "shot_counter",
+     "name": "shot_counter",
+     "type": "COMBO",
+     "widget": {
+      "name": "shot_counter"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "use_classic_counter",
+     "name": "use_classic_counter",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "use_classic_counter"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "latent_prefix",
+     "name": "latent_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "latent_prefix"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "type": "INT",
+     "links": [
+      66,
+      79
+     ]
+    },
+    {
+     "localized_name": "previous_shot",
+     "name": "previous_shot",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "localized_name": "continuation",
+     "name": "continuation",
+     "type": "BOOLEAN",
+     "links": []
+    }
+   ],
+   "widgets_values": [
+    1,
+    "follow motion context",
+    true,
+    "h3_context/clip"
+   ],
+   "widgets_values_named": {
+    "shot_number": "1",
+    "shot_counter": "follow motion context",
+    "use_classic_counter": "True",
+    "latent_prefix": "h3_context/clip"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 2023,
+   "type": "H3ClownChain",
+   "pos": [
+    3888.8647770015414,
+    780
+   ],
+   "size": [
+    500,
+    168
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "H3ClownChain",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "segments",
+     "name": "segments",
+     "type": "INT",
+     "widget": {
+      "name": "segments"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "widgets_values": [
+    12,
+    ""
+   ],
+   "widgets_values_named": {
+    "segments": "12",
+    "clown_chain": ""
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3017,
+   "type": "MarkdownNote",
+   "pos": [
+    -1359,
+    2016
+   ],
+   "size": [
+    1020,
+    400
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "properties": {
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [],
+   "outputs": [],
+   "title": "DOWNLOAD LINKS",
+   "widgets_values": [
+    "# \ud83d\udce6 Download Links\n\n| What | Where |\n|:--|:--|\n| **Geiru Audio Splitter** (Geiru Cutting Room) | [https://github.com/roycho87/geiru_cutting_room](https://github.com/roycho87/geiru_cutting_room) |\n| **Geiru Context Suite**: Context, Context Noise, Keystone, Keystone Attention, Shot Counter, Chain, Save / Load Latent, Context Trim, Clip Combiner | [github.com/roycho87/geiru_context_suite](https://github.com/roycho87/geiru_context_suite) |\n| **H3 Prompt IDE** | [github.com/ethanfel/ComfyUI-H3-Prompt-IDE](https://github.com/ethanfel/ComfyUI-H3-Prompt-IDE) |\n| **KJNodes** (low-VRAM and Sage attention) | [github.com/kijai/ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) |\n| **VideoHelperSuite** (Video Combine) | [github.com/Kosinkadink/ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite) |\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing.\n"
+   ],
+   "widgets_values_named": {
+    "text": "# \ud83d\udce6 Download Links\n\n| What | Where |\n|:--|:--|\n| **Geiru Audio Splitter** (Geiru Cutting Room) | [https://github.com/roycho87/geiru_cutting_room](https://github.com/roycho87/geiru_cutting_room) |\n| **Geiru Context Suite**: Context, Context Noise, Keystone, Keystone Attention, Shot Counter, Chain, Save / Load Latent, Context Trim, Clip Combiner | [github.com/roycho87/geiru_context_suite](https://github.com/roycho87/geiru_context_suite) |\n| **H3 Prompt IDE** | [github.com/ethanfel/ComfyUI-H3-Prompt-IDE](https://github.com/ethanfel/ComfyUI-H3-Prompt-IDE) |\n| **KJNodes** (low-VRAM and Sage attention) | [github.com/kijai/ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) |\n| **VideoHelperSuite** (Video Combine) | [github.com/Kosinkadink/ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite) |\n\nEverything else is built into ComfyUI. Update ComfyUI if the MiniMax H3 nodes are missing.\n"
+   },
+   "color": "#7a1f45",
+   "bgcolor": "#2a1220"
+  },
+  {
+   "id": 3020,
+   "type": "H3ClownKeyframe",
+   "pos": [
+    2104,
+    -624
+   ],
+   "size": [
+    511,
+    196
+   ],
+   "flags": {},
+   "order": 27,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "H3ClownKeyframe",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "enabled": true,
+      "placement": true,
+      "source_clip": true,
+      "latent_folder": true
+     },
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 85
+    },
+    {
+     "localized_name": "enabled",
+     "name": "enabled",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "enabled"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "placement",
+     "name": "placement",
+     "type": "COMBO",
+     "widget": {
+      "name": "placement"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "source_clip",
+     "name": "source_clip",
+     "type": "INT",
+     "widget": {
+      "name": "source_clip"
+     },
+     "link": null
+    },
+    {
+     "label": "source clip (keystone / capstone)",
+     "localized_name": "keyframe",
+     "name": "keyframe",
+     "shape": 7,
+     "type": "LATENT",
+     "link": null
+    },
+    {
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "shape": 7,
+     "type": "INT",
+     "link": 79
+    },
+    {
+     "localized_name": "latent_folder",
+     "name": "latent_folder",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "latent_folder"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "model",
+     "name": "model",
+     "shape": 7,
+     "type": "MODEL",
+     "link": 88
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "av_latent",
+     "name": "av_latent",
+     "type": "LATENT",
+     "links": [
+      90,
+      118
+     ]
+    },
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      89
+     ]
+    }
+   ],
+   "widgets_values": [
+    true,
+    "keystone front",
+    1,
+    "h3_context"
+   ],
+   "widgets_values_named": {
+    "enabled": "True",
+    "placement": "keystone front",
+    "source_clip": "1",
+    "latent_folder": "h3_context"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3023,
+   "type": "H3ClownContextNoise",
+   "pos": [
+    1484,
+    -624
+   ],
+   "size": [
+    511,
+    190
+   ],
+   "flags": {},
+   "order": 26,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "H3ClownContextNoise",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "enabled": true,
+      "strength": true,
+      "fade": true,
+      "skip_first": true
+     },
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 84
+    },
+    {
+     "localized_name": "enabled",
+     "name": "enabled",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "enabled"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "strength",
+     "name": "strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "fade",
+     "name": "fade",
+     "type": "COMBO",
+     "widget": {
+      "name": "fade"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "skip_first",
+     "name": "skip_first",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "skip_first"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "model",
+     "name": "model",
+     "shape": 7,
+     "type": "MODEL",
+     "link": 86
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "av_latent",
+     "name": "av_latent",
+     "type": "LATENT",
+     "links": [
+      85
+     ]
+    },
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      88
+     ]
+    }
+   ],
+   "widgets_values": [
+    true,
+    0.8,
+    "linear",
+    true
+   ],
+   "widgets_values_named": {
+    "enabled": "True",
+    "strength": "0.8",
+    "fade": "linear",
+    "skip_first": "True"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3024,
+   "type": "GeiruKeystoneAttention",
+   "pos": [
+    2104,
+    -380
+   ],
+   "size": [
+    511,
+    198
+   ],
+   "flags": {},
+   "order": 29,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "GeiruKeystoneAttention",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "balance": true,
+      "block_mode": true,
+      "blocks": true,
+      "enabled": true,
+      "take_from": true
+     },
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 89
+    },
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 90
+    },
+    {
+     "localized_name": "balance",
+     "name": "balance",
+     "type": "FLOAT",
+     "widget": {
+      "name": "balance"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "block_mode",
+     "name": "block_mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "block_mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "blocks",
+     "name": "blocks",
+     "type": "STRING",
+     "widget": {
+      "name": "blocks"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "head_chunks",
+     "name": "head_chunks",
+     "type": "INT",
+     "widget": {
+      "name": "head_chunks"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "enabled",
+     "name": "enabled",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "enabled"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "take_from",
+     "name": "take_from",
+     "type": "COMBO",
+     "widget": {
+      "name": "take_from"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      91
+     ]
+    }
+   ],
+   "widgets_values": [
+    10,
+    "lighting blocks",
+    "31-33, 36-44, 47",
+    0,
+    true,
+    "context slice"
+   ],
+   "widgets_values_named": {
+    "balance": "10",
+    "block_mode": "lighting blocks",
+    "blocks": "31-33, 36-44, 47",
+    "head_chunks": "0",
+    "enabled": "True",
+    "take_from": "context slice"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3035,
+   "type": "GeiruAudioSplitter",
+   "pos": [
+    836.6097229984587,
+    59.000000000000114
+   ],
+   "size": [
+    684.5255000000002,
+    597.8181818181818
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "properties": {
+    "ue_properties": {
+     "version": "8.0.2",
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "title_regex": null,
+     "input_regex": null,
+     "group_regex": null,
+     "title_regex_invert": false,
+     "input_regex_invert": false,
+     "group_regex_invert": false,
+     "apply_to_unrepeated": 0,
+     "send_to_any": 0,
+     "string_to_combo": 0,
+     "repeated_type_rule": 0,
+     "group_restricted": 0,
+     "color_restricted": 0
+    },
+    "cnr_id": "geiru-audio-splitter",
+    "ver": "1.2.0",
+    "Node name for S&R": "GeiruAudioSplitter"
+   },
+   "inputs": [
+    {
+     "label": "shot_number (optional)",
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "shape": 7,
+     "type": "INT",
+     "link": null
+    },
+    {
+     "label": "latent (optional)",
+     "localized_name": "latent",
+     "name": "latent",
+     "shape": 7,
+     "type": "LATENT",
+     "link": null
+    },
+    {
+     "label": "clip_frames (optional)",
+     "localized_name": "clip_frames",
+     "name": "clip_frames",
+     "shape": 7,
+     "type": "INT",
+     "link": null
+    },
+    {
+     "label": "context_overlap (optional)",
+     "localized_name": "context_overlap",
+     "name": "context_overlap",
+     "shape": 7,
+     "type": "INT",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "AUDIO",
+     "links": [
+      112,
+      113
+     ]
+    },
+    {
+     "localized_name": "audio_latent",
+     "name": "audio_latent",
+     "type": "LATENT",
+     "links": [
+      121
+     ]
+    },
+    {
+     "localized_name": "frame_count",
+     "name": "frame_count",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "links": null
+    },
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
+    }
+   ],
+   "title": "Geiru Audio Splitter",
+   "widgets_values": [
+    "geiru_audio/art_roseman-we-wish-you-a-merry-christmas-lounge-vocal-featured-anya-saribekyan-646632.mp3",
+    "minimax_h3_audio_vae_fp32.safetensors",
+    14.375,
+    39,
+    0,
+    "clips",
+    "{\"use\": \"original\", \"source\": \"\", \"target\": \"\", \"converted\": \"\", \"language\": \"English\", \"device\": \"auto\", \"exaggeration\": 0.5, \"temperature\": 0.8, \"cfg_weight\": 0.5, \"passes\": 2, \"chunk\": 30, \"chunk_method\": \"smart\"}",
+    "{}",
+    false,
+    ""
+   ],
+   "widgets_values_named": {
+    "audio_file": "geiru_audio/art_roseman-we-wish-you-a-merry-christmas-lounge-vocal-featured-anya-saribekyan-646632.mp3",
+    "audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
+    "clip_seconds": "14.375",
+    "overlap_frames": "39",
+    "number_of_clips": "0",
+    "split_name": "clips",
+    "vc_state": "{\"use\": \"original\", \"source\": \"\", \"target\": \"\", \"converted\": \"\", \"language\": \"English\", \"device\": \"auto\", \"exaggeration\": 0.5, \"temperature\": 0.8, \"cfg_weight\": 0.5, \"passes\": 2, \"chunk\": 30, \"chunk_method\": \"smart\"}",
+    "edit_state": "{}",
+    "bypass": "False",
+    "audio_splitter": ""
+   },
+   "color": "#c2407a",
+   "bgcolor": "#000000"
+  },
+  {
+   "id": 3036,
+   "type": "LTXVSeparateAVLatent",
+   "pos": [
+    4568.829390190367,
+    -208
+   ],
+   "size": [
+    166.8228515625,
+    46
+   ],
+   "flags": {},
+   "order": 28,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.47.0",
+    "Node name for S&R": "LTXVSeparateAVLatent",
+    "ue_properties": {
+     "version": "8.0.2",
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "title_regex": null,
+     "input_regex": null,
+     "group_regex": null,
+     "title_regex_invert": false,
+     "input_regex_invert": false,
+     "group_regex_invert": false,
+     "apply_to_unrepeated": 0,
+     "send_to_any": 0,
+     "string_to_combo": 0,
+     "repeated_type_rule": 0,
+     "group_restricted": 0,
+     "color_restricted": 0
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "av_latent",
+     "name": "av_latent",
+     "type": "LATENT",
+     "link": 118
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "video_latent",
+     "name": "video_latent",
+     "type": "LATENT",
+     "links": [
+      120
+     ]
+    },
+    {
+     "localized_name": "audio_latent",
+     "name": "audio_latent",
+     "type": "LATENT",
+     "links": null
+    }
+   ]
+  },
+  {
+   "id": 3037,
+   "type": "LTXVConcatAVLatent",
+   "pos": [
+    4796.234004209116,
+    -208
+   ],
+   "size": [
+    154.839453125,
+    46
+   ],
+   "flags": {},
+   "order": 30,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.47.0",
+    "Node name for S&R": "LTXVConcatAVLatent",
+    "ue_properties": {
+     "version": "8.0.2",
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "title_regex": null,
+     "input_regex": null,
+     "group_regex": null,
+     "title_regex_invert": false,
+     "input_regex_invert": false,
+     "group_regex_invert": false,
+     "apply_to_unrepeated": 0,
+     "send_to_any": 0,
+     "string_to_combo": 0,
+     "repeated_type_rule": 0,
+     "group_restricted": 0,
+     "color_restricted": 0
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "video_latent",
+     "name": "video_latent",
+     "type": "LATENT",
+     "link": 120
+    },
+    {
+     "localized_name": "audio_latent",
+     "name": "audio_latent",
+     "type": "LATENT",
+     "link": 121
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      119
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3038,
+   "type": "GeiruH3ContextTrimExperimental",
+   "pos": [
+    5840.621390190365,
+    20.00000000000003
+   ],
+   "size": [
+    270,
+    214
+   ],
+   "flags": {},
+   "order": 36,
+   "mode": 4,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "Node name for S&R": "GeiruH3ContextTrimExperimental",
+    "ue_properties": {
+     "version": "8.0.2",
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "title_regex": null,
+     "input_regex": null,
+     "group_regex": null,
+     "title_regex_invert": false,
+     "input_regex_invert": false,
+     "group_regex_invert": false,
+     "apply_to_unrepeated": 0,
+     "send_to_any": 0,
+     "string_to_combo": 0,
+     "repeated_type_rule": 0,
+     "group_restricted": 0,
+     "color_restricted": 0
+    }
+   },
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 123
+    },
+    {
+     "localized_name": "overlap_frames",
+     "name": "overlap_frames",
+     "type": "INT",
+     "widget": {
+      "name": "overlap_frames"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "drop_last",
+     "name": "drop_last",
+     "type": "INT",
+     "widget": {
+      "name": "drop_last"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "first_shot",
+     "name": "first_shot",
+     "type": "INT",
+     "widget": {
+      "name": "first_shot"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "last_shot",
+     "name": "last_shot",
+     "type": "INT",
+     "widget": {
+      "name": "last_shot"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "fps",
+     "name": "fps",
+     "type": "FLOAT",
+     "widget": {
+      "name": "fps"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "shape": 7,
+     "type": "AUDIO",
+     "link": 122
+    },
+    {
+     "localized_name": "shot_number",
+     "name": "shot_number",
+     "shape": 7,
+     "type": "INT",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "links": [
+      124
+     ]
+    },
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "AUDIO",
+     "links": [
+      125
+     ]
+    },
+    {
+     "localized_name": "head_trimmed",
+     "name": "head_trimmed",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "localized_name": "tail_trimmed",
+     "name": "tail_trimmed",
+     "type": "INT",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    39,
+    17,
+    1,
+    12,
+    24
+   ],
+   "widgets_values_named": {
+    "overlap_frames": "39",
+    "drop_last": "17",
+    "first_shot": "1",
+    "last_shot": "12",
+    "fps": "24"
+   },
+   "color": "#c2407a",
+   "bgcolor": "#6e2347"
+  },
+  {
+   "id": 3039,
+   "type": "GeiruClipCombiner",
+   "pos": [
+    6796.528979471606,
+    -16.337040738042322
+   ],
+   "size": [
+    470,
+    692
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "properties": {
+    "cnr_id": "geiru-context-suite",
+    "ver": "unknown",
+    "ue_properties": {
+     "version": "8.0.2",
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "title_regex": null,
+     "input_regex": null,
+     "group_regex": null,
+     "title_regex_invert": false,
+     "input_regex_invert": false,
+     "group_regex_invert": false,
+     "apply_to_unrepeated": 0,
+     "send_to_any": 0,
+     "string_to_combo": 0,
+     "repeated_type_rule": 0,
+     "group_restricted": 0,
+     "color_restricted": 0
+    },
+    "Node name for S&R": "GeiruClipCombiner"
+   },
+   "inputs": [
+    {
+     "localized_name": "state",
+     "name": "state",
+     "type": "STRING",
+     "widget": {
+      "name": "state"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "widgets_values": [
+    "{}",
+    ""
+   ],
+   "widgets_values_named": {
+    "state": "{}",
+    "clip_combiner": ""
+   },
+   "color": "#c2407a",
+   "bgcolor": "#000000"
+  },
+  {
+   "id": 3040,
+   "type": "MarkdownNote",
+   "pos": [
+    7317,
+    -16
+   ],
+   "size": [
+    900,
+    610
+   ],
+   "flags": {},
+   "order": 38,
+   "mode": 0,
+   "properties": {
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "8.0.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "inputs": [],
+   "outputs": [],
+   "title": "JOINING THE CLIPS",
+   "widgets_values": [
+    "# \ud83c\udfac Joining the Clips\n\nEvery shot repeats the last frames of the shot before it (the overlap, 39 here), so the saved clips overlap. There are two ways to join them.\n\n---\n\n## Option A \u00b7 Geiru Context Trim (end to end)\n\nTurn on **Geiru Context Trim** (select it, Ctrl+B). It cuts the overlap off each clip as it's saved: the **22 held frames** off the front of every clip but the first, and **17 frames** off the end of every clip but the last. Set `last_shot` to your last shot to keep its ending.\n\nThe clips then join **end to end**: put them one after another on the Combiner (**End to end** mode) or in any video editor.\n\n---\n\n## Option B \u00b7 Geiru Clip Combiner (how this workflow is set)\n\nLeave the Trim off so the clips are saved whole, then join them on the **Geiru Clip Combiner**:\n\n1. Pick the folder your clips saved to (set on **SAVE THIS CLIP**) and press **Load folder**.\n2. Choose **Overlap** and set overlap to the chain's overlap (39 here).\n3. **head join** is the frame inside the overlap where the next clip takes over. Drag the join markers on the timeline to move it.\n4. Press **Play** to preview the joins. The brackets set the in and out points.\n5. Press **Combine**. The video is saved in your output folder, with a short audio crossfade at every join.\n\n**Trim only odds** is for chains where only every other clip carries the overlap.\n"
+   ],
+   "widgets_values_named": {
+    "text": "# \ud83c\udfac Joining the Clips\n\nEvery shot repeats the last frames of the shot before it (the overlap, 39 here), so the saved clips overlap. There are two ways to join them.\n\n---\n\n## Option A \u00b7 Geiru Context Trim (end to end)\n\nTurn on **Geiru Context Trim** (select it, Ctrl+B). It cuts the overlap off each clip as it's saved: the **22 held frames** off the front of every clip but the first, and **17 frames** off the end of every clip but the last. Set `last_shot` to your last shot to keep its ending.\n\nThe clips then join **end to end**: put them one after another on the Combiner (**End to end** mode) or in any video editor.\n\n---\n\n## Option B \u00b7 Geiru Clip Combiner (how this workflow is set)\n\nLeave the Trim off so the clips are saved whole, then join them on the **Geiru Clip Combiner**:\n\n1. Pick the folder your clips saved to (set on **SAVE THIS CLIP**) and press **Load folder**.\n2. Choose **Overlap** and set overlap to the chain's overlap (39 here).\n3. **head join** is the frame inside the overlap where the next clip takes over. Drag the join markers on the timeline to move it.\n4. Press **Play** to preview the joins. The brackets set the in and out points.\n5. Press **Combine**. The video is saved in your output folder, with a short audio crossfade at every join.\n\n**Trim only odds** is for chains where only every other clip carries the overlap.\n"
+   },
+   "color": "#7a1f45",
+   "bgcolor": "#2a1220"
+  }
+ ],
+ "links": [
+  [
+   1,
+   401,
+   0,
+   2001,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   2001,
+   0,
+   2002,
+   0,
+   "MODEL"
+  ],
+  [
+   3,
+   2002,
+   0,
+   2003,
+   0,
+   "MODEL"
+  ],
+  [
+   4,
+   2003,
+   0,
+   2004,
+   0,
+   "MODEL"
+  ],
+  [
+   5,
+   2004,
+   0,
+   2005,
+   0,
+   "MODEL"
+  ],
+  [
+   6,
+   2005,
+   0,
+   5,
+   0,
+   "MODEL"
+  ],
+  [
+   23,
+   5,
+   0,
+   123,
+   0,
+   "MODEL"
+  ],
+  [
+   24,
+   418,
+   0,
+   124,
+   0,
+   "NOISE"
+  ],
+  [
+   25,
+   121,
+   0,
+   124,
+   1,
+   "GUIDER"
+  ],
+  [
+   26,
+   910,
+   0,
+   124,
+   2,
+   "SAMPLER"
+  ],
+  [
+   27,
+   123,
+   0,
+   124,
+   3,
+   "SIGMAS"
+  ],
+  [
+   29,
+   124,
+   0,
+   130,
+   0,
+   "LATENT"
+  ],
+  [
+   30,
+   399,
+   0,
+   130,
+   1,
+   "VAE"
+  ],
+  [
+   31,
+   124,
+   0,
+   131,
+   0,
+   "LATENT"
+  ],
+  [
+   32,
+   400,
+   0,
+   131,
+   1,
+   "VAE"
+  ],
+  [
+   44,
+   124,
+   0,
+   2022,
+   0,
+   "LATENT"
+  ],
+  [
+   71,
+   110,
+   0,
+   121,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   84,
+   3001,
+   0,
+   3023,
+   0,
+   "LATENT"
+  ],
+  [
+   85,
+   3023,
+   0,
+   3020,
+   0,
+   "LATENT"
+  ],
+  [
+   88,
+   3023,
+   1,
+   3020,
+   7,
+   "MODEL"
+  ],
+  [
+   89,
+   3020,
+   1,
+   3024,
+   0,
+   "MODEL"
+  ],
+  [
+   90,
+   3020,
+   0,
+   3024,
+   1,
+   "LATENT"
+  ],
+  [
+   91,
+   3024,
+   0,
+   121,
+   0,
+   "MODEL"
+  ],
+  [
+   47,
+   2030,
+   0,
+   2031,
+   1,
+   "H3_PROMPT_REFERENCES"
+  ],
+  [
+   79,
+   3010,
+   0,
+   3020,
+   5,
+   "INT"
+  ],
+  [
+   86,
+   5,
+   0,
+   3023,
+   5,
+   "MODEL"
+  ],
+  [
+   76,
+   110,
+   1,
+   3001,
+   0,
+   "LATENT"
+  ],
+  [
+   66,
+   3010,
+   0,
+   3001,
+   9,
+   "INT"
+  ],
+  [
+   67,
+   2021,
+   0,
+   3001,
+   10,
+   "LATENT"
+  ],
+  [
+   118,
+   3020,
+   0,
+   3036,
+   0,
+   "LATENT"
+  ],
+  [
+   119,
+   3037,
+   0,
+   124,
+   4,
+   "LATENT"
+  ],
+  [
+   120,
+   3036,
+   0,
+   3037,
+   0,
+   "LATENT"
+  ],
+  [
+   121,
+   3035,
+   1,
+   3037,
+   1,
+   "LATENT"
+  ],
+  [
+   122,
+   131,
+   0,
+   3038,
+   6,
+   "AUDIO"
+  ],
+  [
+   123,
+   130,
+   0,
+   3038,
+   0,
+   "IMAGE"
+  ],
+  [
+   124,
+   3038,
+   0,
+   133,
+   0,
+   "IMAGE"
+  ],
+  [
+   125,
+   3038,
+   1,
+   133,
+   7,
+   "AUDIO"
+  ],
+  [
+   7,
+   398,
+   0,
+   110,
+   0,
+   "CLIP"
+  ],
+  [
+   48,
+   2031,
+   0,
+   110,
+   1,
+   "STRING"
+  ],
+  [
+   8,
+   399,
+   0,
+   110,
+   6,
+   "VAE"
+  ],
+  [
+   9,
+   400,
+   0,
+   110,
+   7,
+   "VAE"
+  ],
+  [
+   10,
+   2010,
+   0,
+   110,
+   9,
+   "IMAGE"
+  ],
+  [
+   112,
+   3035,
+   0,
+   110,
+   17,
+   "AUDIO"
+  ],
+  [
+   11,
+   2011,
+   0,
+   110,
+   10,
+   "IMAGE"
+  ],
+  [
+   45,
+   2010,
+   0,
+   2030,
+   1,
+   "IMAGE"
+  ],
+  [
+   113,
+   3035,
+   0,
+   2030,
+   7,
+   "AUDIO"
+  ],
+  [
+   46,
+   2011,
+   0,
+   2030,
+   2,
+   "IMAGE"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Context + Load/Save + Chain",
+   "bounding": [
+    3868.8647770015414,
+    -56,
+    540,
+    1036
+   ],
+   "color": "#3f3f6f",
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "Loaders + pictures",
+   "bounding": [
+    -277.37424600999975,
+    -10,
+    456,
+    1606
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Model",
+   "bounding": [
+    242.62575399000025,
+    -10,
+    456,
+    1042
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "Prompt + references",
+   "bounding": [
+    2263.0,
+    -42,
+    1564,
+    1494
+   ],
+   "color": "#8A8",
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "Sampler",
+   "bounding": [
+    4568.829390190367,
+    -56,
+    768,
+    724
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 7,
+   "title": "Decode + save",
+   "bounding": [
+    5408.829390190364,
+    -56,
+    1220,
+    360
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "Shot counter",
+   "bounding": [
+    1022,
+    -700,
+    380,
+    300
+   ],
+   "color": "#a1309b",
+   "flags": {}
+  },
+  {
+   "id": 8,
+   "title": "Geiru Keystone + Keystone Attention",
+   "bounding": [
+    2080,
+    -700,
+    560,
+    560
+   ],
+   "color": "#a1309b",
+   "flags": {}
+  },
+  {
+   "id": 9,
+   "title": "Geiru Context Noise",
+   "bounding": [
+    1460,
+    -700,
+    560,
+    300
+   ],
+   "color": "#a1309b",
+   "flags": {}
+  },
+  {
+   "id": 10,
+   "title": "Start here",
+   "bounding": [
+    -1377,
+    -10,
+    1056,
+    2466
+   ],
+   "color": "#444",
+   "flags": {}
+  },
+  {
+   "id": 11,
+   "title": "Geiru Audio Splitter",
+   "bounding": [
+    813.1352229984589,
+    -30.999999999999602,
+    1408,
+    1164.9999999999995
+   ],
+   "color": "#a1309b",
+   "flags": {}
+  },
+  {
+   "id": 12,
+   "title": "Joining the clips",
+   "bounding": [
+    6779,
+    -92,
+    1556,
+    812
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6830134553650712,
+   "offset": [
+    -3906.7950556917044,
+    388.30860073950333
+   ]
+  },
+  "frontendVersion": "1.48.7",
+  "ue_links": [],
+  "trent_canvas_text": [],
+  "links_added_by_ue": []
+ },
+ "version": 0.4
+}

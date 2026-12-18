@@ -13,8 +13,9 @@ Edits (ripple delete, silence, inserted audio, crossfades) are made in the node'
 the edited audio to its own wav in input/geiru_audio/edited/; the file you loaded is never changed.
 
 Loader ideas (drag and drop, preview, record) follow Adudeguyman's Fantastic H3 Prompt Builder media loader (MIT).
-The voice changer calls TTS Audio Suite's own ChatterBox Engine and Unified Voice Changer nodes, by diodiogod
-(Shmuel Ronen, MIT). Nothing from TTS Audio Suite is copied; it has to be installed for the voice changer to work.
+The voice changer is ChatterBox (Resemble AI, MIT), built in from TTS Audio Suite by diodiogod (Shmuel Ronen, MIT);
+Transcribe is Whisper, built in from TrentNodes by Trent (MIT); Separate is Demucs (Meta, MIT), run the way
+christian-byrne's audio separation nodes do. No other node pack is needed. Licenses: THIRD_PARTY_LICENSES.md.
 """
 import hashlib
 import json
@@ -591,7 +592,7 @@ class GeiruAudioSplitter:
                    "the clip for the current shot: as plain audio (for a reference) and as an encoded audio latent whose "
                    "unlocked stretches MiniMax re-makes. Use the node's buttons to split, edit, save and clear; "
                    "ComfyUI's Run only sends out the current shot's clip. With nothing wired to shot_number it uses the "
-                   "Geiru Shot Counter in the workflow. Embedded ChatterBox voice changer from TTS Audio Suite by diodiogod.")
+                   "Geiru Shot Counter in the workflow. Built-in ChatterBox voice changer (from TTS Audio Suite by diodiogod), Whisper (from TrentNodes by Trent) and Demucs.")
     RETURN_TYPES = ("AUDIO", "LATENT", "INT", "STRING", "LATENT")
     RETURN_NAMES = ("audio", "audio_latent", "frame_count", "text", "latent")
     OUTPUT_TOOLTIPS = (
@@ -622,23 +623,23 @@ class GeiruAudioSplitter:
             (v for v in vaes if "h3" in v.lower() and "audio" in v.lower()), "none")
         return {
             "required": {
-                "audio_file": ("STRING", {"default": "", "tooltip": "Set by the node's loader."}),
-                "audio_vae": (["none"] + vaes, {"default": default_vae,
+                "audio_file": ("STRING", {"socketless": True, "default": "", "tooltip": "Set by the node's loader."}),
+                "audio_vae": (["none"] + vaes, {"socketless": True, "default": default_vae,
                                                 "tooltip": "The H3 audio VAE, loaded inside the node for the audio_latent "
                                                            "output. none = only the audio output works."}),
-                "clip_seconds": ("FLOAT", {"default": 10.125, "min": 0.2, "max": 30.0, "step": 0.001, "round": 0.001,
+                "clip_seconds": ("FLOAT", {"socketless": True, "default": 10.125, "min": 0.2, "max": 30.0, "step": 0.001, "round": 0.001,
                                            "tooltip": "Clip length in seconds. Snapped up to an H3 length "
                                                       "(5 + 17k frames at 24 fps): 10 s = 243 frames."}),
-                "overlap_frames": ("INT", {"default": 39, "min": 0, "max": 340, "step": 17,
+                "overlap_frames": ("INT", {"socketless": True, "default": 39, "min": 0, "max": 340, "step": 17,
                                            "tooltip": "Frames each clip shares with the clip before it "
                                                       "(5, 22, 39, 56...). Use the same overlap as Geiru Context."}),
-                "number_of_clips": ("INT", {"default": 0, "min": 0, "max": 999, "step": 1,
+                "number_of_clips": ("INT", {"socketless": True, "default": 0, "min": 0, "max": 999, "step": 1,
                                             "tooltip": "0 = auto: as many clips as the file fills."}),
-                "split_name": ("STRING", {"default": "clips",
+                "split_name": ("STRING", {"socketless": True, "default": "clips",
                                           "tooltip": "Name of the clips' folder: temp/geiru_clips/<name>/, and "
                                                      "output/geiru_clips/<name>/ when you press Save to folder."}),
-                "vc_state": ("STRING", {"default": json.dumps(DEFAULT_VC), "tooltip": "Set by the voice changer."}),
-                "edit_state": ("STRING", {"default": "{}", "tooltip": "Set by the Edit screen."}),
+                "vc_state": ("STRING", {"socketless": True, "default": json.dumps(DEFAULT_VC), "tooltip": "Set by the voice changer."}),
+                "edit_state": ("STRING", {"socketless": True, "default": "{}", "tooltip": "Set by the Edit screen."}),
             },
             "optional": {
                 "shot_number": ("INT", {"forceInput": True,
@@ -647,8 +648,15 @@ class GeiruAudioSplitter:
                 "latent": ("LATENT", {"tooltip": "Optional. The latent on its way to the sampler (for example from MiniMax H3 "
                                                  "Reference To Video). The node puts this shot's masked audio into it "
                                                  "and sends it out of the latent output."}),
-                "bypass": ("BOOLEAN", {"default": False, "tooltip": "On: the node does nothing. The latent passes straight "
+                "bypass": ("BOOLEAN", {"socketless": True, "default": False, "tooltip": "On: the node does nothing. The latent passes straight "
                                                                     "through, audio is silence, text is empty."}),
+                "clip_frames": ("INT", {"forceInput": True,
+                                        "tooltip": "Optional. The clip length in frames, wired from the same number that sets your video "
+                                                   "length, so the two always match. Snapped to an H3 length (5 + 17n). It replaces "
+                                                   "clip_seconds; the number arrives when you press Run, so the node's timeline shows it after a run."}),
+                "context_overlap": ("INT", {"forceInput": True,
+                                              "tooltip": "Optional. The overlap in frames, wired from the same number as Geiru Context's head "
+                                                         "frames. It replaces overlap_frames; the number arrives when you press Run."}),
             },
             "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
@@ -658,7 +666,17 @@ class GeiruAudioSplitter:
         return float("nan")          # the shot can change with nothing on this node changing; the node is cheap
 
     def run(self, audio_file, audio_vae, clip_seconds, overlap_frames, number_of_clips, split_name, vc_state,
-            edit_state="{}", shot_number=None, latent=None, bypass=False, prompt=None, unique_id=None):
+            edit_state="{}", shot_number=None, latent=None, bypass=False, prompt=None, unique_id=None,
+            clip_frames_in=None, context_overlap=None, **kw):
+        if kw.get("clip_frames") is not None:
+            clip_frames_in = kw["clip_frames"]
+        wired = {}
+        if clip_frames_in is not None and int(clip_frames_in) > 0:
+            clip_seconds = int(clip_frames_in) / FPS
+            wired["frames"] = clip_frames(clip_seconds)
+        if context_overlap is not None and int(context_overlap) >= 0:
+            overlap_frames = int(context_overlap)
+            wired["overlap"] = overlap_frames
         if bypass:                                 # the bypass switch: safe values out, the latent untouched
             L = clip_frames(clip_seconds)
             silence = torch.zeros(1, 2, int(round(L / FPS * 44100)))
@@ -680,6 +698,13 @@ class GeiruAudioSplitter:
                              f"of {L} frames ({clip_seconds} s, overlap {overlap_frames}).")
         s, e, pad = clips[shot - 1]
         part = cut(w, sr, s, e)
+        lat_edit, lat_src, lat_part = edit.get("latent") if isinstance(edit.get("latent"), dict) else None, src, part
+        if lat_edit and lat_edit.get("rendered"):          # "Separate audio and latent output": the latent gets its own mix
+            lp = input_path(lat_edit["rendered"])
+            if not lp:
+                raise ValueError(f"{WHO}: the latent output's audio is missing. Open the Edit screen and press Done.")
+            lw, lsr = load_audio_cached(lp) if lp == src else load_audio(lp)
+            lat_src, lat_part = lp, cut(lw, lsr, s, e)
         try:                                       # Run keeps this shot's clip in temp too, in a folder for these settings
             d = run_dir(split_name, src, L, overlap_frames)
             save_clip(os.path.join(d, f"audio_{shot:03d}"), part, sr)
@@ -690,8 +715,8 @@ class GeiruAudioSplitter:
             if audio_vae == "none":
                 raise ValueError(f"{WHO}: a latent is connected, but no audio VAE is picked. "
                                  "Pick the H3 audio VAE in the node's audio_vae box.")
-            samples = encode_clip(audio_vae, part, sr, (src, os.path.getmtime(src), round(s, 4), round(e, 4)))
-            mask, n = clip_mask(samples, s, e, unlock_ranges(edit))
+            samples = encode_clip(audio_vae, lat_part, sr, (lat_src, os.path.getmtime(lat_src), round(s, 4), round(e, 4)))
+            mask, n = clip_mask(samples, s, e, unlock_ranges(lat_edit if lat_edit else edit))
             a_lat = {"samples": samples, "noise_mask": mask}
             if latent is not None:
                 av_out = join_av(latent, a_lat)
@@ -702,11 +727,131 @@ class GeiruAudioSplitter:
         text = tr["clips"][shot - 1] if tr and shot - 1 < len(tr.get("clips", [])) else ""
         if not tr and output_wired(prompt, unique_id, 3):
             print(f"[{WHO}] the text output is connected, but this audio isn't transcribed at these settings. Press Transcribe on the node.")
-        return {"ui": {"geiru_shot": [shot]},
+        return {"ui": {"geiru_shot": [shot], "geiru_wired": [wired]},
                 "result": ({"waveform": part.unsqueeze(0), "sample_rate": sr}, a_lat, L, text, av_out)}
 
 
-# ---------------------------------------------------------------- transcription (Whisper through TrentNodes)
+def _tool(name):
+    """The built-in tools (geiru_audio_tools/): Whisper from TrentNodes, the ChatterBox voice changer from TTS Audio Suite.
+    Imported only when a button needs them, so a missing library never stops the node from loading."""
+    import importlib
+    if __package__:
+        return importlib.import_module(f"{__package__}.geiru_audio_tools.{name}")
+    return importlib.import_module(f"geiru_audio_tools.{name}")
+
+
+# ---------------------------------------------------------------- separating a track into parts (Demucs, built in)
+# Demucs by Meta (MIT). The way of running it follows christian-byrne's audio-separation-nodes-comfyui.
+SEP_MODELS = ["htdemucs", "htdemucs_ft", "htdemucs_6s", "hdemucs_mmi", "mdx"]
+SEP_PARTS = ["vocals", "drums", "bass", "other", "guitar", "piano", "instrumental"]
+_sep_lock = threading.Lock()
+_sep_job = {"running": False, "label": "", "error": None, "result": None, "started": 0.0, "id": 0}
+
+
+def _demucs():
+    try:
+        from demucs.pretrained import get_model
+        from demucs.apply import apply_model
+    except Exception:
+        raise RuntimeError("Demucs isn't installed in ComfyUI's Python. Restart ComfyUI after installing this node "
+                           "(its requirements include demucs), or run: python -m pip install demucs")
+    return get_model, apply_model
+
+
+def stem_dir(rel, model):
+    p = input_path(rel)
+    key = hashlib.sha1(json.dumps([os.path.abspath(p), os.path.getmtime(p), model]).encode()).hexdigest()[:10]
+    stem = os.path.splitext(os.path.basename(p))[0][:50]
+    return f"{SUBFOLDER}/stems/{stem}_{model}_{key}"
+
+
+def separate(rel, model="htdemucs", parts=("vocals",), progress=None):
+    """Split one audio file into parts with Demucs. Each part is a wav the same length as the file, so it lines up
+    with the timeline. Parts made before (same file, same model) are reused. Returns {part: input-relative path}."""
+    if model not in SEP_MODELS:
+        model = "htdemucs"
+    parts = [x for x in parts if x in SEP_PARTS] or ["vocals"]
+    if model != "htdemucs_6s":
+        parts = [x for x in parts if x not in ("guitar", "piano")] or ["vocals"]
+    p = input_path(rel)
+    if not p:
+        raise ValueError(f"{WHO}: the audio to separate is missing ({os.path.basename(str(rel))}).")
+    sub = stem_dir(rel, model)
+    outdir = os.path.join(folder_paths.get_input_directory(), sub)
+    out = {x: f"{sub}/{x}.wav" for x in parts}
+    if all(os.path.isfile(os.path.join(outdir, x + ".wav")) for x in parts):
+        return out
+    get_model, apply_model = _demucs()
+    import comfy.model_management as mm
+    w, sr = load_audio(p)
+    if progress:
+        progress(f"loading {model}")
+    net = get_model(model)
+    net.eval()
+    dev = mm.get_torch_device()
+    try:
+        msr = int(net.samplerate)
+        x = w.float()
+        if sr != msr:
+            import torchaudio
+            x = torchaudio.functional.resample(x, sr, msr)
+        ref = x.mean(0)
+        mu, sd = ref.mean(), ref.std().clamp_min(1e-8)
+        if progress:
+            progress("separating")
+        with torch.no_grad():
+            src = apply_model(net.to(dev), ((x - mu) / sd)[None].to(dev), device=dev, split=True, overlap=0.25, progress=False)[0]
+        src = (src * sd + mu).cpu()
+        if sr != msr:
+            import torchaudio
+            src = torchaudio.functional.resample(src, msr, sr)
+        src = src[..., : w.shape[1]]
+        names = list(net.sources)
+        got = {n: src[i] for i, n in enumerate(names)}
+        if "instrumental" in parts:
+            got["instrumental"] = sum(v for n, v in got.items() if n != "vocals")
+        for x_ in parts:
+            if x_ in got:
+                save_wav(os.path.join(outdir, x_ + ".wav"), got[x_], sr)
+        return {k: v for k, v in out.items() if k in got}
+    finally:
+        del net
+        try:
+            mm.soft_empty_cache()
+        except Exception:
+            pass
+
+
+def separate_start(b):
+    if not _sep_lock.acquire(blocking=False):
+        return {"ok": True, "started": False, "running": True, "id": _sep_job["id"]}
+    rel, model, parts = str(b.get("rel") or ""), str(b.get("model") or "htdemucs"), list(b.get("parts") or ["vocals"])
+    _sep_job.update(running=True, label="", error=None, result=None, started=time.time(), id=_sep_job["id"] + 1)
+
+    def work():
+        try:
+            _sep_job["result"] = {"parts": separate(rel, model, parts, progress=lambda t: _sep_job.update(label=t)), "model": model}
+        except Exception as e:
+            print(f"[{WHO}] separate failed: {e}")
+            _sep_job["error"] = str(e)
+        finally:
+            _sep_job["running"] = False
+            _sep_lock.release()
+
+    threading.Thread(target=work, daemon=True, name="geiru-separate").start()
+    return {"ok": True, "started": True, "running": True, "id": _sep_job["id"]}
+
+
+def separate_status():
+    j = _sep_job
+    out = {"ok": True, "running": j["running"], "label": j["label"], "id": j["id"], "error": j["error"],
+           "seconds": round(time.time() - j["started"], 1) if j["started"] else 0}
+    if not j["running"] and j["result"] is not None:
+        out["result"] = j["result"]
+    return out
+
+
+# ---------------------------------------------------------------- transcription (Whisper, built in from TrentNodes)
 _tr_lock = threading.Lock()
 # Transcribing runs in the background, and the panel asks how far it is. One long web request would time out on long audio.
 _tr_job = {"running": False, "done": 0, "total": 0, "label": "", "error": None, "result": None, "started": 0.0, "id": 0}
@@ -721,6 +866,7 @@ def transcribe_start(b):
                 float(b.get("clip_seconds", 10)), int(b.get("overlap_frames", 39)), int(b.get("number_of_clips", 0)),
                 str(b.get("model_id") or "openai/whisper-large-v3"), str(b.get("language") or "english"))
         chunk = bool(b.get("chunk"))
+        vocals = bool(b.get("vocals"))
     except Exception:
         _tr_lock.release()
         raise
@@ -728,7 +874,7 @@ def transcribe_start(b):
 
     def work():
         try:
-            _tr_job["result"] = transcribe(*args, progress=lambda i, n, label="": _tr_job.update(done=i, total=n, label=label), chunk=chunk)
+            _tr_job["result"] = transcribe(*args, progress=lambda i, n, label="": _tr_job.update(done=i, total=n, label=label), chunk=chunk, vocals=vocals)
             _tr_job["done"] = _tr_job["total"]
         except Exception as e:
             print(f"[{WHO}] transcribe failed: {e}")
@@ -791,25 +937,30 @@ def silence_chunks(w, sr, max_s=FULL_CHUNK_MAX, min_s=FULL_CHUNK_MIN):
     return out
 
 
-def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language, progress=None, chunk=False):
-    """Whisper on the full audio and on every clip by itself, with the Transcribe Lyrics (Whisper) node from
-    TrentNodes (by Trent, MIT). With chunk on (the "Chunk transcript at silence" box), the full audio is transcribed
+def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language, progress=None, chunk=False, vocals=False):
+    """Whisper on the full audio and on every clip by itself, with the Whisper code built in from TrentNodes'
+    Transcribe Lyrics node (by Trent, MIT). With chunk on (the "Chunk transcript at silence" box), the full audio is transcribed
     in pieces cut at its quiet spots, and the pieces are put back together with their times. It's recommended for
     audio over FULL_CHUNK_OVER seconds. Every clip always gets its own pass.
     The model stays loaded between the calls and is freed after the last one."""
-    import nodes
-    cls = nodes.NODE_CLASS_MAPPINGS.get("TranscribeLyrics")
-    if cls is None:
-        raise RuntimeError("TrentNodes isn't installed (or didn't load), so Transcribe can't run.")
+    wh = _tool("whisper")
     src = split_source(audio_file, vc, edit)
     w, sr = load_audio(src)
+    if vocals:                                           # "Vocals only": Demucs takes the music out first, Whisper hears just the voice
+        if progress:
+            progress(0, 1, "taking out the music (Demucs)")
+        root = folder_paths.get_input_directory()
+        rel = os.path.relpath(src, root).replace(os.sep, "/") if os.path.abspath(src).startswith(os.path.abspath(root)) else None
+        if rel is None:
+            raise ValueError(f"{WHO}: Vocals only needs the audio in ComfyUI's input folder.")
+        vp = input_path(separate(rel, "htdemucs", ["vocals"])["vocals"])
+        w, _ = load_audio(vp)
     dur = w.shape[1] / sr
     clips, L = layout(dur, seconds, overlap, count)
     pieces = silence_chunks(w, sr) if chunk else [(0.0, dur, True)]
     pieces = [p for p in pieces if p[2]] or [(0.0, dur, True)]                      # silent pieces aren't sent to Whisper
     jobs = [("full", a, cut(w, sr, a, b) if len(pieces) > 1 else w) for a, b, _ in pieces]
     jobs += [("clip", 0.0, cut(w, sr, a, b)) for a, b, _ in clips]
-    node, fn = cls(), getattr(cls, "FUNCTION", "transcribe")
     full_text, full_segs, clip_text = [], [], []
     done = False
     try:
@@ -818,15 +969,15 @@ def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language
                 progress(i, len(jobs), (f"the full audio, part {i + 1} of {len(pieces)}" if len(pieces) > 1 else "the full audio")
                          if kind == "full" else f"clip {i - len(pieces) + 1} of {len(clips)}")
             last = i == len(jobs) - 1
-            out = getattr(node, fn)({"waveform": p.unsqueeze(0), "sample_rate": sr}, model_id, language, "transcribe", "auto", 1,
-                                    not last)                # keep_model_loaded: off on the last call, to free the VRAM
+            out = wh.transcribe_audio({"waveform": p.unsqueeze(0), "sample_rate": sr}, model_id, language, "transcribe", "auto", 1,
+                                      not last)              # keep_model_loaded: off on the last call, to free the VRAM
             done = last
             text = str(out[0]).strip()
             if kind == "clip":
                 clip_text.append(text)
                 continue
             try:
-                segs = json.loads(out[2]) if len(out) > 2 and out[2] else []
+                segs = json.loads(out[1]) if len(out) > 1 and out[1] else []
             except Exception:
                 segs = []
             if text:
@@ -842,20 +993,12 @@ def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language
     finally:
         if not done:                                         # it stopped part way: free Whisper anyway
             try:
-                import sys
-                unload = getattr(sys.modules.get(cls.__module__), "unload_whisper", None)
-                if unload is None:
-                    for mname, mod in list(sys.modules.items()):
-                        if mname.endswith("whisper_wrapper") and hasattr(mod, "unload_whisper"):
-                            unload = mod.unload_whisper
-                            break
-                if unload:
-                    unload()
+                wh.unload_whisper()
             except Exception:
                 pass
     data = {"model": model_id, "language": language, "source": os.path.basename(src), "frames": int(L),
             "overlap": int(overlap), "full": " ".join(full_text), "clips": clip_text, "chunks": full_segs,
-            "full_parts": len(pieces)}
+            "full_parts": len(pieces), "vocals_only": bool(vocals)}
     path = transcript_file(src, L, overlap)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -864,28 +1007,33 @@ def transcribe(audio_file, vc, edit, seconds, overlap, count, model_id, language
     return data
 
 
-# ---------------------------------------------------------------- the voice changer (TTS Audio Suite)
+# ---------------------------------------------------------------- the voice changer (ChatterBox, built in from TTS Audio Suite)
 _vc_lock = threading.Lock()
 
 
-def tts_nodes():
-    import nodes
-    m = nodes.NODE_CLASS_MAPPINGS
-    return m.get("ChatterBoxEngineNode"), m.get("UnifiedVoiceChangerNode")
+def vc_check():
+    """Can the built-in voice changer run here? -> '' or what's missing."""
+    try:
+        _tool("voice")
+        import importlib
+        importlib.import_module((__package__ + "." if __package__ else "") + "geiru_audio_tools.chatterbox.models.s3gen")
+        return ""
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
 
 
 def convert_voice(src_rel, tgt_rel, vc):
-    Eng, VC = tts_nodes()
-    if not Eng or not VC:
-        raise RuntimeError("TTS Audio Suite isn't installed (or didn't load), so the voice changer can't run.")
+    """The ChatterBox voice changer, built in (from TTS Audio Suite by diodiogod, MIT). Long audio goes in pieces cut
+    at its quiet spots (chunk length in seconds, 0 = all at once); passes > 1 runs the result through again, which
+    sounds more like the target."""
+    voice = _tool("voice")
     sp, tp = input_path(src_rel), input_path(tgt_rel)
     if not sp:
         raise RuntimeError("Load or record a source first.")
     if not tp:
         raise RuntimeError("Load or record a target voice first.")
-    key = hashlib.sha1(json.dumps([src_rel, tgt_rel, os.path.getmtime(sp), os.path.getmtime(tp),
-                                   {k: vc[k] for k in ("language", "device", "exaggeration", "temperature",
-                                                       "cfg_weight", "passes", "chunk", "chunk_method")}],
+    key = hashlib.sha1(json.dumps([src_rel, tgt_rel, os.path.getmtime(sp), os.path.getmtime(tp), "builtin1",
+                                   {k: vc[k] for k in ("device", "passes", "chunk", "chunk_method")}],
                                   sort_keys=True).encode()).hexdigest()[:16]
     rel = f"{SUBFOLDER}/converted/{os.path.splitext(os.path.basename(src_rel))[0]}_{key}.wav"
     out = os.path.join(folder_paths.get_input_directory(), rel)
@@ -893,15 +1041,31 @@ def convert_voice(src_rel, tgt_rel, vc):
         return rel, True
     ws, srs = load_audio(sp)
     wt, srt = load_audio(tp)
-    engine = Eng().create_engine_adapter(vc["language"], vc["device"], float(vc["exaggeration"]),
-                                         float(vc["temperature"]), float(vc["cfg_weight"]))[0]
-    res = VC().convert_voice(engine, {"waveform": ws.unsqueeze(0), "sample_rate": srs},
-                             {"waveform": wt.unsqueeze(0), "sample_rate": srt},
-                             int(vc["passes"]), int(vc["chunk"]), str(vc["chunk_method"]))[0]
-    w = res["waveform"]
-    if w.dim() == 3:
-        w = w[0]
-    save_wav(out, w, res["sample_rate"])
+    dev = None if str(vc.get("device", "auto")) == "auto" else str(vc["device"])
+    chunk = float(vc.get("chunk") or 0)
+    dur = ws.shape[1] / srs
+    if chunk > 0 and dur > chunk:
+        if str(vc.get("chunk_method")) == "fixed":
+            n = int(math.ceil(dur / chunk))
+            pieces = [(i * dur / n, (i + 1) * dur / n) for i in range(n)]
+        else:
+            pieces = [(a, b) for a, b, _ in silence_chunks(ws, srs, max_s=chunk, min_s=max(1.0, chunk * 0.5))]
+    else:
+        pieces = [(0.0, dur)]
+    parts, osr = [], None
+    try:
+        for a, b in pieces:
+            x, xs = cut(ws, srs, a, b), srs
+            for _ in range(max(1, int(vc.get("passes") or 1))):
+                x, xs = voice.convert(x, xs, wt, srt, dev)
+            want = int(round((b - a) * xs))           # each piece keeps its own length, so the timing doesn't drift
+            x = x[:, :want] if x.shape[1] >= want else torch.nn.functional.pad(x, (0, want - x.shape[1]))
+            parts.append(x)
+            osr = xs
+    finally:
+        voice.unload()
+    w = torch.cat(parts, dim=1)
+    save_wav(out, to_stereo(w), osr)
     return rel, False
 
 
@@ -1091,6 +1255,17 @@ try:
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)})
 
+    @routes.post(ROUTE + "/separate")
+    async def _separate(request):
+        try:
+            return web.json_response(separate_start(await request.json()))
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
+
+    @routes.get(ROUTE + "/separate_status")
+    async def _separate_status(request):
+        return web.json_response(separate_status())
+
     @routes.get(ROUTE + "/transcribe_status")
     async def _transcribe_status(request):
         return web.json_response(transcribe_status())
@@ -1123,8 +1298,16 @@ try:
 
     @routes.get(ROUTE + "/vc_available")
     async def _avail(request):
-        e, v = tts_nodes()
-        return web.json_response({"ok": bool(e and v)})
+        why = await asyncio.to_thread(vc_check)
+        return web.json_response({"ok": not why, "error": why})
+
+    @routes.get(ROUTE + "/whisper_options")
+    async def _wopts(request):
+        try:
+            wh = await asyncio.to_thread(_tool, "whisper")
+            return web.json_response({"ok": True, "models": wh.model_choices(), "languages": wh.LANGUAGE_CHOICES})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)})
 
     @routes.post(ROUTE + "/convert")
     async def _convert(request):

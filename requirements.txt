@@ -1,0 +1,10 @@
+# Built-in tools: Demucs (Separate), Whisper (Transcribe), ChatterBox S3Gen (voice changer).
+# torch and torchaudio come with ComfyUI and are not pinned here.
+demucs
+transformers
+conformer
+diffusers
+s3tokenizer
+librosa
+omegaconf
+einops
