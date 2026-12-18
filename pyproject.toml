@@ -1,7 +1,7 @@
 [project]
 name = "geiru-audio-splitter"
 description = "Load or record one long audio track, edit it in a multi-track editor, and split it into MiniMax H3-length clips. Each run gives out the current shot's clip as audio and as a masked audio latent. Built in: Demucs track separation, a ChatterBox voice changer and Whisper transcription, plus a separate latent output for what the model samples on. Example workflow: Geiru Christmas Special."
-version = "1.2.1"
+version = "1.2.2"
 license = { text = "GPL-3.0" }
 dependencies = ["demucs", "transformers", "conformer", "diffusers", "s3tokenizer", "librosa", "omegaconf", "einops"]
 

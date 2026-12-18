@@ -698,13 +698,13 @@ class GeiruAudioSplitter:
                              f"of {L} frames ({clip_seconds} s, overlap {overlap_frames}).")
         s, e, pad = clips[shot - 1]
         part = cut(w, sr, s, e)
-        lat_edit, lat_src, lat_part = edit.get("latent") if isinstance(edit.get("latent"), dict) else None, src, part
+        lat_edit, lat_src, lat_part, lat_sr = edit.get("latent") if isinstance(edit.get("latent"), dict) else None, src, part, sr
         if lat_edit and lat_edit.get("rendered"):          # "Separate audio and latent output": the latent gets its own mix
             lp = input_path(lat_edit["rendered"])
             if not lp:
                 raise ValueError(f"{WHO}: the latent output's audio is missing. Open the Edit screen and press Done.")
             lw, lsr = load_audio_cached(lp) if lp == src else load_audio(lp)
-            lat_src, lat_part = lp, cut(lw, lsr, s, e)
+            lat_src, lat_part, lat_sr = lp, cut(lw, lsr, s, e), lsr   # the latent's mix keeps its own sample rate (the browser saves it at 48 kHz)
         try:                                       # Run keeps this shot's clip in temp too, in a folder for these settings
             d = run_dir(split_name, src, L, overlap_frames)
             save_clip(os.path.join(d, f"audio_{shot:03d}"), part, sr)
@@ -715,7 +715,7 @@ class GeiruAudioSplitter:
             if audio_vae == "none":
                 raise ValueError(f"{WHO}: a latent is connected, but no audio VAE is picked. "
                                  "Pick the H3 audio VAE in the node's audio_vae box.")
-            samples = encode_clip(audio_vae, lat_part, sr, (lat_src, os.path.getmtime(lat_src), round(s, 4), round(e, 4)))
+            samples = encode_clip(audio_vae, lat_part, lat_sr, (lat_src, os.path.getmtime(lat_src), round(s, 4), round(e, 4)))
             mask, n = clip_mask(samples, s, e, unlock_ranges(lat_edit if lat_edit else edit))
             a_lat = {"samples": samples, "noise_mask": mask}
             if latent is not None:
