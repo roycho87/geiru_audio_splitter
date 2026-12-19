@@ -1571,11 +1571,14 @@ function build(node) {
     const v = vcState(node), E = g.E;
     if (!g.src) return;
     if (!v.target) { cvSt.textContent = "Pick, load or record a target voice first."; return; }
-    const sb = g.selBlock >= 0 ? E.blocks[g.selBlock] : null, bb = sb && g.blockBufs.get(sb.rel);
-    if (sb && !bb) { cvSt.textContent = "That clip's file is missing."; return; }
-    // what gets converted: the selected clip, else the track you're working in (its name is highlighted), else Main
+    // what gets converted: a highlighted stretch (on the track you're working in, or the picked clip's track) comes first,
+    // then the picked clip, then the whole track you're working in (its name is highlighted), else Main
     const hasSel = g.sel && g.sel[1] - g.sel[0] > 1e-6;
-    const trk = !sb && g.activeTr > 0 && g.activeTr < E.tracks.length && E.blocks.some((k) => (k.tr || 1) === g.activeTr) ? g.activeTr : 0;
+    const pick = g.selBlock >= 0 ? E.blocks[g.selBlock] : null;
+    const sb = hasSel ? null : pick, bb = sb && g.blockBufs.get(sb.rel);
+    if (sb && !bb) { cvSt.textContent = "That clip's file is missing."; return; }
+    const want = g.activeTr > 0 ? g.activeTr : hasSel && pick ? pick.tr || 1 : 0;
+    const trk = !sb && want > 0 && want < E.tracks.length && E.blocks.some((k) => (k.tr || 1) === want) ? want : 0;
     const mine = trk ? E.blocks.filter((k) => (k.tr || 1) === trk) : [];
     const range = sb ? null : hasSel ? [g.sel[0], g.sel[1]] : trk ? [Math.max(0, Math.min(...mine.map((k) => k.pos))), Math.min(T(), Math.max(...mine.map((k) => k.pos + k.len)))] : [0, T()];
     const whole = !sb && !hasSel;
